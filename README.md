@@ -35,7 +35,7 @@ Install JDK 17 or newer and the Android SDK with platform 37.1. Use Android Stud
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ```
 
-On macOS, open `iosApp/iosApp.xcodeproj` in Xcode and run the `iosApp` scheme on an Apple silicon simulator. The Xcode build invokes Gradle to embed the Kotlin framework. For a physical device, select a signing team for both targets and enable the same App Group (`group.com.amarildo.framekeep`) for the app and its share extension. If you use a different group, update the entitlements and both Swift group lookups.
+On macOS, open `iosApp/iosApp.xcodeproj` in Xcode and run the `iosApp` scheme on an Apple silicon simulator. The Xcode build invokes Gradle to embed the Kotlin framework. For a physical device, create `iosApp/Configuration/Signing.local.xcconfig` with `IOS_DEVELOPMENT_TEAM = YOUR_TEAM_ID`. Git ignores this file. Both targets inherit the local team. Enable the same App Group (`group.com.amarildo.framekeep`) for the app and its share extension. If you use a different group, update the entitlements and both Swift group lookups.
 
 ## Tests
 

@@ -1,7 +1,9 @@
-TEAM_ID=
+IOS_DEVELOPMENT_TEAM =
+#include? "Signing.local.xcconfig"
+DEVELOPMENT_TEAM = $(IOS_DEVELOPMENT_TEAM)
 
 PRODUCT_NAME=FrameKeep
-FRAMEKEEP_APP_ID=com.amarildo.framekeep.FrameKeep$(TEAM_ID)
+FRAMEKEEP_APP_ID=com.amarildo.framekeep.FrameKeep
 PRODUCT_BUNDLE_IDENTIFIER=$(FRAMEKEEP_APP_ID)
 
 #include "../../AppVersion.xcconfig"
