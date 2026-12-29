@@ -1,19 +1,59 @@
+# Kotlin, Gradle, and Android Studio
 *.iml
 .kotlin
 .gradle
 **/build/
-xcuserdata
 !src/**/build/
 local.properties
 .idea
-.DS_Store
 captures
 .externalNativeBuild
 .cxx
+*.apk
+*.aab
+
+# Xcode and iOS build artifacts
+xcuserdata/
+DerivedData/
+*.xcresult/
+*.ipa
+*.dSYM/
+*.dSYM.zip
 *.xcodeproj/*
 !*.xcodeproj/project.pbxproj
 !*.xcodeproj/xcshareddata/
 !*.xcodeproj/project.xcworkspace/
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
+*.xcarchive
+
+# Local configuration and signing material
+*.local.xcconfig
+.env
+.env.*
+!.env.example
+keystore.properties
+key.properties
+*.jks
+*.keystore
+*.p12
+*.cer
+*.pfx
+*.p8
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8
+ExportOptions.plist
+
+# OS and JavaScript tooling
+.DS_Store
 node_modules/
+
+# Secrets / Env
+*secret*
+*credentials*
+
+# Avoid versioning the app screenshots
+screenshots
