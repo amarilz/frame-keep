@@ -85,10 +85,13 @@ private fun Header(model: FrameKeep, version: String, queue: QueueState) {
             Spacer(Modifier.weight(1f))
             TextButton(model::edit, enabled = !model.busy) { Text("Create clip") }
         } else {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text("Frame Keep", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(version, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.weight(1f)) {
+                Text("Frame Keep", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold)
+                if (version.isNotBlank()) {
+                    Text("v$version", Modifier.alignByBaseline().padding(start = 6.dp),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (model.videos.isNotEmpty()) {
                 IconButton(model.platform::pickVideo, enabled = !model.busy) {
