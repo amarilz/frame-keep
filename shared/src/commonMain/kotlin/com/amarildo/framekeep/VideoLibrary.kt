@@ -41,14 +41,24 @@ internal class VideoLibrary(private val directory: Path) {
         }
     }
 
-    fun path(video: Video): Path = directory / video.id
+    private fun extension(name: String): String {
+        val suffix = name.substringAfterLast('.', "").lowercase()
+        return if (suffix.matches(Regex("[a-z0-9]{1,8}"))) suffix else "mp4"
+    }
+
+    private fun temp(name: String) = directory / "import.${extension(name)}"
+
+    fun path(video: Video): Path {
+        val legacy = directory / video.id
+        return if (files.exists(legacy)) legacy else directory / "${video.id}.${extension(video.name)}"
+    }
 
     fun importVideo(name: String, source: Source, inspect: (Path) -> Long): Video =
         commitImport(prepareImport(name, source, inspect = inspect))
 
     fun prepareImport(name: String, source: Source, existing: List<Video> = videos,
                       inspect: (Path) -> Long): Video {
-        val temp = directory / "import.tmp"
+        val temp = temp(name)
         try {
             val content = HashingSource.sha256(source)
             try {
@@ -57,7 +67,10 @@ internal class VideoLibrary(private val directory: Path) {
                 content.close()
             }
             val id = content.hash.hex()
-            existing.firstOrNull { it.id == id }?.let { return it }
+            existing.firstOrNull { it.id == id }?.let {
+                files.delete(temp)
+                return it
+            }
             val duration = inspect(temp)
             require(duration > 0) { "Invalid video duration" }
             return Video(id, name, duration)
@@ -68,7 +81,7 @@ internal class VideoLibrary(private val directory: Path) {
     }
 
     fun commitImport(video: Video): Video {
-        val temp = directory / "import.tmp"
+        val temp = temp(video.name)
         entries.firstOrNull { it.id == video.id }?.let {
             files.delete(temp)
             return it

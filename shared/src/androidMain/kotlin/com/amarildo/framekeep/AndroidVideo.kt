@@ -97,7 +97,7 @@ private class AndroidVideo(private val context: Context, private val player: Med
     }
 
     override fun open(path: String, title: String, positionMs: Long, speed: Float) {
-        val item = MediaItem.Builder().setUri(Uri.fromFile(File(path))).setMediaId(File(path).name)
+        val item = MediaItem.Builder().setUri(Uri.fromFile(File(path))).setMediaId(File(path).nameWithoutExtension)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build()
         player.setMediaItem(item, positionMs)
         player.prepare()
