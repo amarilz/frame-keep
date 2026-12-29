@@ -14,17 +14,21 @@ final class VideoTests: XCTestCase {
         app.launchEnvironment["FRAME_KEEP_TEST_DIRECTORY"] = UUID().uuidString
         app.launchEnvironment["FRAME_KEEP_TEST_VIDEO"] = "fixture.mp4"
         app.launch()
-        tap("+")
-        XCTAssertTrue(app.staticTexts["1.1×"].waitForExistence(timeout: 5))
-        tap("Library")
         tap("Pause")
+        tap("1.0×")
+        tap("Increase speed")
+        XCTAssertTrue(app.buttons["1.1×"].waitForExistence(timeout: 5))
         tap("1.1×")
-        tap("+")
+        tap("Library")
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
+        tap("1.1×")
+        tap("Increase speed")
         XCTAssertTrue(app.buttons["1.2×"].waitForExistence(timeout: 5))
-        tap("−")
-        tap("−15 s")
+        tap("Decrease speed")
+        tap("Back 15 seconds")
         app.staticTexts["fixture.mp4"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Decrease speed"].exists)
         tap("Create clip")
         let timeline = app.descendants(matching: .any)["Clip timeline"]
         XCTAssertTrue(timeline.waitForExistence(timeout: 5), app.debugDescription)
@@ -41,6 +45,6 @@ final class VideoTests: XCTestCase {
         app.launchEnvironment.removeValue(forKey: "FRAME_KEEP_TEST_VIDEO")
         app.launch()
         app.staticTexts["fixture.mp4"].tap()
-        XCTAssertTrue(app.staticTexts["1.1×"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["1.1×"].waitForExistence(timeout: 10), app.debugDescription)
     }
 }

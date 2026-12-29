@@ -3,19 +3,22 @@ package com.amarildo.framekeep
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import framekeep.shared.generated.resources.*
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 internal expect fun VideoSurface(platform: VideoPlatform, preview: Boolean, modifier: Modifier)
@@ -26,6 +29,7 @@ internal expect fun VideoThumbnail(platform: VideoPlatform, path: String, modifi
 @Composable
 fun App(model: FrameKeep, version: String) {
     val queue by model.queue.state.collectAsState()
+    val libraryScroll = rememberLazyListState()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.setForeground(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.setForeground(false) }
     MaterialTheme(colorScheme = darkColorScheme(
@@ -58,11 +62,22 @@ fun App(model: FrameKeep, version: String) {
                     if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     val video = model.active
                     val clip = model.selection
-                    when {
-                        video == null || !model.playerVisible -> LibraryScreen(model, video)
-                        clip == null -> Column(Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)) { PlayerScreen(model, video) }
-                        else -> ClipEditor(model, clip)
+                    if (clip != null) {
+                        ClipEditor(model, clip)
+                    } else {
+                        if (video != null && model.playerVisible) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(model::showLibrary, enabled = !model.busy) {
+                                    Icon(painterResource(Res.drawable.chevron_left), contentDescription = null)
+                                    Text("Library")
+                                }
+                                TextButton(model::edit, enabled = !model.busy) { Text("Create clip") }
+                            }
+                            VideoSurface(model.platform, false, Modifier.weight(1f).fillMaxWidth().background(Color.Black))
+                        } else {
+                            LibraryScreen(model, libraryScroll)
+                        }
+                        if (video != null) PlaybackControls(model, video)
                     }
                 }
             }
@@ -75,7 +90,7 @@ fun App(model: FrameKeep, version: String) {
 }
 
 @Composable
-private fun ColumnScope.LibraryScreen(model: FrameKeep, active: Video?) {
+private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
     var deleting by remember { mutableStateOf<Video?>(null) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Button(model.platform::pickVideo, enabled = !model.busy) { Text("Import video") }
@@ -83,7 +98,7 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, active: Video?) {
         TextButton({ model.settings = true }) { Text("Email settings") }
     }
     if (model.videos.isEmpty()) Text("Import a video from Files or share one with Frame Keep.")
-    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.weight(1f), state = scroll, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(model.videos, key = { it.id }) { video ->
             val completed = video.resume.completed
             val color = if (completed) Color(0xFF929A9D) else MaterialTheme.colorScheme.onSurface
@@ -103,7 +118,6 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, active: Video?) {
             }
         }
     }
-    if (active != null) MiniPlayer(model, active)
     deleting?.let { video ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete video?") },
             text = { Text(video.name) }, dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
@@ -112,73 +126,76 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, active: Video?) {
 }
 
 @Composable
-private fun PlayerScreen(model: FrameKeep, video: Video) {
-    TextButton(model::showLibrary, enabled = !model.busy) { Text("Library") }
-    Text(video.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    VideoSurface(model.platform, false, Modifier.fillMaxWidth().aspectRatio(16f / 9).background(Color.Black))
-    var dragging by remember(video.id) { mutableStateOf<Float?>(null) }
-    val position = dragging?.toLong() ?: model.positionMs
-    Slider(position.toFloat(), { dragging = it }, valueRange = 0f..video.durationMs.toFloat(),
-        onValueChangeFinished = { dragging?.let { model.seek(it.toLong()) }; dragging = null })
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(clock(position), Modifier.weight(1f))
-        val remaining = model.speed.remainingTimeMs(video.durationMs, position)
-        Text("${clock(remaining)} left", color = MaterialTheme.colorScheme.primary)
-        Text(clock(video.durationMs), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        OutlinedButton({ model.seek(model.positionMs - 15000) }) { Text("−15 s") }
-        Button(model::togglePlayback) { Text(if (model.playing) "Pause" else "Play") }
-        OutlinedButton({ model.seek(model.positionMs + 15000) }) { Text("+15 s") }
-    }
-    SpeedControls(model)
-    Button(model::edit, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Create clip") }
-}
-
-@Composable
 private fun SpeedControls(model: FrameKeep) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton({ model.changeSpeed(false) }, enabled = model.speed.tenths > 10) { Text("−") }
+        IconButton({ model.changeSpeed(false) }, enabled = model.speed.tenths > 10) {
+            Icon(painterResource(Res.drawable.remove), "Decrease speed")
+        }
         Text("${model.speed.rate}×", Modifier.padding(horizontal = 24.dp))
-        OutlinedButton({ model.changeSpeed(true) }, enabled = model.speed.tenths < 30) { Text("+") }
+        IconButton({ model.changeSpeed(true) }, enabled = model.speed.tenths < 30) {
+            Icon(painterResource(Res.drawable.add), "Increase speed")
+        }
     }
 }
 
 @Composable
-private fun MiniPlayer(model: FrameKeep, video: Video) {
+private fun PlaybackControls(model: FrameKeep, video: Video) {
     var showSpeed by remember(video.id) { mutableStateOf(false) }
+    var dragging by remember(video.id) { mutableStateOf<Float?>(null) }
+    val position = dragging?.toLong() ?: model.positionMs
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).clickable { model.open(video) },
+                Row(Modifier.weight(1f).clickable {
+                    if (model.playerVisible) model.showLibrary() else model.open(video)
+                },
                     verticalAlignment = Alignment.CenterVertically) {
                     VideoThumbnail(model.platform, model.videoPath(video), Modifier.size(48.dp, 36.dp))
                     Text(video.name, Modifier.weight(1f).padding(horizontal = 8.dp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val remaining = model.speed.remainingTimeMs(video.durationMs, model.positionMs)
+                    val remaining = model.speed.remainingTimeMs(video.durationMs, position)
                     Text("${clock(remaining)} left", color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelMedium)
                 }
-                TextButton(model::closeVideo, modifier = Modifier.width(48.dp),
-                    contentPadding = PaddingValues(0.dp)) { Text("×", style = MaterialTheme.typography.titleLarge) }
+                IconButton(model::closeVideo) {
+                    Icon(painterResource(Res.drawable.close), "Stop playback")
+                }
             }
-            LinearProgressIndicator({ model.positionMs.toFloat() / video.durationMs }, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(clock(position), style = MaterialTheme.typography.labelMedium)
+                Slider(position.toFloat(), { dragging = it }, Modifier.weight(1f).padding(horizontal = 8.dp),
+                    valueRange = 0f..video.durationMs.toFloat(),
+                    onValueChangeFinished = { dragging?.let { model.seek(it.toLong()) }; dragging = null })
+                Text(clock(video.durationMs), style = MaterialTheme.typography.labelMedium)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ model.seek(model.positionMs - 15000) }, contentPadding = PaddingValues(4.dp)) {
-                    Text("−15 s")
+                SkipButton(forward = false) { model.seek(model.positionMs - 15000) }
+                FilledIconButton(model::togglePlayback) {
+                    val icon = if (model.playing) Res.drawable.pause else Res.drawable.play
+                    Icon(painterResource(icon), if (model.playing) "Pause" else "Play")
                 }
-                Button(model::togglePlayback, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Text(if (model.playing) "Pause" else "Play")
-                }
-                TextButton({ model.seek(model.positionMs + 15000) }, contentPadding = PaddingValues(4.dp)) {
-                    Text("+15 s")
-                }
+                SkipButton(forward = true) { model.seek(model.positionMs + 15000) }
                 TextButton({ showSpeed = !showSpeed }, contentPadding = PaddingValues(4.dp)) {
+                    Icon(painterResource(Res.drawable.speed), null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text("${model.speed.rate}×")
                 }
             }
             if (showSpeed) SpeedControls(model)
+        }
+    }
+}
+
+@Composable
+private fun SkipButton(forward: Boolean, onClick: () -> Unit) {
+    val icon = if (forward) Res.drawable.forward_15 else Res.drawable.rewind_15
+    val label = if (forward) "Forward 15 seconds" else "Back 15 seconds"
+    IconButton(onClick) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), label, Modifier.size(32.dp))
+            Text("15", style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.clearAndSetSemantics {})
         }
     }
 }

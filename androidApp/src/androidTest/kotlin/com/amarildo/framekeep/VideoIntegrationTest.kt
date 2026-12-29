@@ -36,6 +36,7 @@ class VideoIntegrationTest {
     private fun waitFor(text: String): AccessibilityNodeInfo {
         val deadline = SystemClock.elapsedRealtime() + 20000
         while (SystemClock.elapsedRealtime() < deadline) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) ui.clearCache()
             find(ui.rootInActiveWindow, text)?.let { return it }
             SystemClock.sleep(100)
         }
@@ -90,22 +91,30 @@ class VideoIntegrationTest {
         val activity = instrumentation.startActivitySync(intent)
         try {
             waitFor("Create clip")
-            if (find(ui.rootInActiveWindow, "1.1×") == null) click("+")
+            waitFor("00:01")
+            click("Pause")
+            waitFor("Play")
+            if (find(ui.rootInActiveWindow, "1.1×") == null) {
+                click("1.0×")
+                click("Increase speed")
+                waitFor("1.1×")
+                click("1.1×")
+            }
             waitFor("1.1×")
             click("Library")
             waitFor("Import video")
-            click("Pause")
             waitFor("Play")
             click("1.1×")
-            click("+")
+            click("Increase speed")
             waitFor("1.2×")
-            click("−")
+            click("Decrease speed")
             waitFor("1.1×")
-            click("−15 s")
+            click("Back 15 seconds")
             waitFor("Play")
             click("fixture.mp4")
             waitFor("Create clip")
             waitFor("Play")
+            waitFor("Decrease speed")
             click("Create clip")
             waitFor("Estimated size:")
             shortenClip()
@@ -132,7 +141,7 @@ class VideoIntegrationTest {
             waitFor("1.1×")
             click("Library")
             waitFor("Import video")
-            click("×")
+            click("Stop playback")
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             file.delete()
