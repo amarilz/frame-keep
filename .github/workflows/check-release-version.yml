@@ -1,0 +1,88 @@
+name: Verify release version
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  check-release-version:
+    name: Check release version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the pull request and both parents
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Compare release versions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+
+          def read_version(sha):
+              result = subprocess.run(
+                  ["git", "show", f"{sha}:AppVersion.xcconfig"],
+                  capture_output=True,
+                  text=True,
+              )
+              if result.returncode:
+                  raise ValueError("AppVersion.xcconfig could not be read")
+
+              values = {}
+              for line in result.stdout.splitlines():
+                  key, separator, value = line.split("//", 1)[0].partition("=")
+                  key = key.strip()
+                  if not separator or key not in {"APP_VERSION", "APP_BUILD_NUMBER"}:
+                      continue
+                  if key in values:
+                      raise ValueError(f"{key} must be defined exactly once")
+                  values[key] = value.strip()
+
+              version = values.get("APP_VERSION", "")
+              if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
+                  raise ValueError("APP_VERSION must use MAJOR.MINOR.PATCH format")
+
+              build = values.get("APP_BUILD_NUMBER", "")
+              if not re.fullmatch(r"[0-9]+", build) or not 1 <= int(build) <= 2_100_000_000:
+                  raise ValueError("APP_BUILD_NUMBER must be an integer from 1 to 2100000000")
+
+              return tuple(map(int, version.split("."))), int(build)
+
+          for label, sha in (("main", os.environ["BASE_SHA"]), ("pull request", os.environ["HEAD_SHA"])):
+              # Frame Keep's initial main predates the shared version file.
+              if label == "main" and not subprocess.check_output(
+                  ["git", "ls-tree", "--name-only", sha, "--", "AppVersion.xcconfig"]
+              ):
+                  print("main: no previous version, validating the first release")
+                  base_version, base_build = (-1, 0, 0), 0
+                  continue
+              try:
+                  version, build = read_version(sha)
+              except ValueError as error:
+                  raise SystemExit(f"::error::{label}: {error}") from None
+
+              print(f"{label}: {'.'.join(map(str, version))}, build {build}")
+              if label == "main":
+                  base_version, base_build = version, build
+
+          errors = []
+          if version <= base_version:
+              errors.append("APP_VERSION must be higher than on main")
+          if build <= base_build:
+              errors.append("APP_BUILD_NUMBER must be higher than on main")
+          for error in errors:
+              print(f"::error::{error}. Update AppVersion.xcconfig in the pull request.")
+          if errors:
+              raise SystemExit(1)
+          PY
