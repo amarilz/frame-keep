@@ -90,6 +90,9 @@ class VideoIntegrationTest {
         }
         val activity = instrumentation.startActivitySync(intent)
         try {
+            waitFor("Import video")
+            waitFor("fixture.mp4")
+            click("fixture.mp4")
             waitFor("Create clip")
             waitFor("00:01")
             click("Pause")

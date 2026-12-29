@@ -5,7 +5,7 @@ Frame Keep is a Kotlin Multiplatform video player for Android and iOS. It keeps 
 ## Watching videos
 
 - Use **Import video** to choose a movie in Files, including Google Drive when its file provider is available. You can also share a video from another app. On iOS, open Frame Keep after the share extension finishes.
-- Frame Keep copies the video into private storage and identifies duplicates by content. Sharing the same bytes under a different name opens the saved copy.
+- Frame Keep copies the video into private storage and identifies duplicates by content. Importing adds a video to the library without starting it or interrupting playback. Sharing identical bytes under another name keeps the existing copy.
 - Use **−** and **+** to adjust speed from 1× to 3× in 0.1× steps. The setting applies to every video. The player requests pitch preservation and supports background audio, lock-screen controls and 15-second jumps.
 - The same player stays at the bottom of the library and video views. **Library** keeps the audio playing while you browse. Tap the title or thumbnail to switch between the list and the video. Drag the progress bar to seek, jump 15 seconds, pause, resume or tap the speed to adjust it. Tap **×** to stop and save your position. A completed video appears in gray. Playing it again starts it from the beginning. Deleting a video also removes its saved position.
 

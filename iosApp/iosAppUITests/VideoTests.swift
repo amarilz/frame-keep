@@ -14,6 +14,9 @@ final class VideoTests: XCTestCase {
         app.launchEnvironment["FRAME_KEEP_TEST_DIRECTORY"] = UUID().uuidString
         app.launchEnvironment["FRAME_KEEP_TEST_VIDEO"] = "fixture.mp4"
         app.launch()
+        XCTAssertTrue(app.staticTexts["fixture.mp4"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["Pause"].exists)
+        app.staticTexts["fixture.mp4"].tap()
         tap("Pause")
         tap("1.0×")
         tap("Increase speed")

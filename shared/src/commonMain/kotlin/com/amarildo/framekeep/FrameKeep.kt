@@ -122,9 +122,8 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
                 val video = withContext(Dispatchers.IO) {
                     library.prepareImport(name, source(), existing) { platform.inspect(it.toString()) }
                 }
-                settings = false
-                outbox = false
-                open(library.commitImport(video))
+                library.commitImport(video)
+                videos = library.videos
                 success = true
             } catch (_: Exception) {
                 error = "This video could not be imported."
