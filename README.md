@@ -11,13 +11,13 @@ Frame Keep is a Kotlin Multiplatform video player for Android and iOS. It keeps 
 
 ## Sending a clip
 
-1. Open **Email settings**. Gmail uses your email address and a Google app password. For another SMTP provider, configure the host, port, username, password and either implicit TLS or STARTTLS. The server must support SMTP AUTH PLAIN over TLS. The sender and recipient are the same address.
+1. Tap the envelope to open **Outbox**, then choose **Email settings** or **Set up email**. Gmail uses your email address and a Google app password. For another SMTP provider, configure the host, port, username, password and either implicit TLS or STARTTLS. The server must support SMTP AUTH PLAIN over TLS. The sender and recipient are the same address.
 2. Tap **Create clip**. Playback pauses. The initial selection covers up to 60 seconds centered on the current position. Near either end, it shifts to fit the full minute when possible.
 3. Drag the selection to move it. Drag either edge to resize it. The timeline covers up to three minutes. The preview follows the dragged edge and loops at 1× when released.
 4. **Export clip** shows the actual attachment size after preparing an MP4. The estimate uses the average size per second of the original. The first export uses the normal quality settings. A precise cut or a format conversion can require re-encoding.
 5. The app uses an 18 MB attachment limit to allow for email encoding overhead. For larger clips, choose **Compress** or **Adjust selection**. Check the actual size again and confirm with **Send email**.
 
-The subject includes the video name and original time range, for example `[Frame Keep] Lecture.mp4 · 04:30–05:30`. Long names are shortened to fit the outbox filename. The outbox holds an independent copy until the server accepts it or you remove it. A failed delivery pauses the queue. Open **Outbox** to see the failure and retry. A missing final SMTP reply can cause a duplicate if the server already accepted the message.
+The subject includes the video name and original time range, for example `[Frame Keep] Lecture.mp4 · 04:30–05:30`. Long names are shortened to fit the outbox filename. The outbox holds an independent copy until the server accepts it or you remove it. The dot on the envelope indicates a pending upload or a delivery problem. It disappears when the last clip is accepted. A failed delivery pauses the queue. Open **Outbox** to see the failure and retry. A missing final SMTP reply can cause a duplicate if the server already accepted the message.
 
 ## Project structure
 

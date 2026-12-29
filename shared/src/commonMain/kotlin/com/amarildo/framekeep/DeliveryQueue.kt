@@ -75,6 +75,14 @@ data class WaitingClip(val name: String, val subject: String, val created: Long,
 data class QueueState(val clips: List<WaitingClip> = emptyList(), val problem: String = "",
                       val configured: Boolean = false, val sending: String? = null, val sent: Boolean = false)
 
+internal val QueueState.outboxAlert: String?
+    get() = when {
+        problem.isNotEmpty() -> "Send failed"
+        sending != null -> "Sending…"
+        clips.isNotEmpty() -> "Outbox (${clips.size})"
+        else -> null
+    }
+
 /** Public actions run on the main thread. The active file belongs exclusively to the sending worker. */
 class DeliveryQueue internal constructor(directory: String, private val vault: SettingsVault,
     private val factory: SmtpConnectionFactory, main: CoroutineDispatcher, private val worker: CoroutineDispatcher) {

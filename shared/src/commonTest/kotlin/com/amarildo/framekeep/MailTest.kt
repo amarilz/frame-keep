@@ -10,6 +10,16 @@ import kotlin.random.Random
 
 class MailTest {
     @Test
+    fun outboxAlertClearsAfterTheLastClipIsSent() {
+        val clip = WaitingClip("clip.mp4", "Clip", 0, 1000, "Pending")
+        val pending = QueueState(clips = listOf(clip))
+        assertEquals("Outbox (1)", pending.outboxAlert)
+        assertEquals("Sending…", pending.copy(sending = clip.name).outboxAlert)
+        assertEquals("Send failed", pending.copy(problem = "Connection failed").outboxAlert)
+        assertEquals(null, QueueState(sent = true).outboxAlert)
+    }
+
+    @Test
     fun queuedVideoSurvivesReopeningAndIsSentToTheConfiguredAddress() {
         val fs = FileSystem.SYSTEM
         val directory = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "outbox-${Random.nextLong()}"

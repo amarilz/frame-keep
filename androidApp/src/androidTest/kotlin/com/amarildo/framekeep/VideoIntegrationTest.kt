@@ -133,7 +133,10 @@ class VideoIntegrationTest {
             val afterDrag = labels(ui.rootInActiveWindow)
             click("Export clip")
             waitFor("Actual size:")
+            click("Open outbox")
             assertTrue(waitFor("Set up email").isVisibleToUser)
+            click("Back")
+            waitFor("Actual size:")
             val draft = File(context.filesDir, "draft.mp4")
             val reader = MediaMetadataRetriever()
             try {

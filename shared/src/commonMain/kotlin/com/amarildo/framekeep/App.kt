@@ -95,22 +95,15 @@ private fun Header(model: FrameKeep, version: String, queue: QueueState) {
                     Icon(painterResource(Res.drawable.add), "Import video", tint = MaterialTheme.colorScheme.primary)
                 }
             }
-            IconButton({ model.settings = true }, enabled = !model.busy) {
-                Icon(painterResource(Res.drawable.settings), "Email settings")
-            }
         }
-        val status = when {
-            queue.problem.isNotEmpty() -> "Send failed"
-            queue.sending != null -> "Sending…"
-            queue.clips.isNotEmpty() -> "Outbox (${queue.clips.size})"
-            queue.sent -> "Sent"
-            else -> "Outbox"
-        }
+        val status = queue.outboxAlert
         IconButton({ model.outbox = true }, enabled = !model.busy) {
             BadgedBox(badge = {
-                if (status != "Outbox") Badge(containerColor = MaterialTheme.colorScheme.primary)
+                if (status != null) {
+                    Badge(containerColor = MaterialTheme.colorScheme.primary)
+                }
             }) {
-                Icon(painterResource(Res.drawable.outbox), status)
+                Icon(painterResource(Res.drawable.outbox), status ?: "Outbox")
             }
         }
     }

@@ -50,7 +50,7 @@ internal fun ClipEditor(model: FrameKeep, clip: ClipSelection) {
             } else if (queue.configured) {
                 Button(model::send, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Send email") }
             } else {
-                Button({ model.settings = true }) { Text("Set up email") }
+                Button({ model.outbox = true }) { Text("Open outbox") }
             }
             OutlinedButton({ model.preview(clip, true) }, enabled = !model.busy) { Text("Adjust selection") }
         }
