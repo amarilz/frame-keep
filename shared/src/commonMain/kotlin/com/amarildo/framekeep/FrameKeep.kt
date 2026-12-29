@@ -53,6 +53,8 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         private set
     internal var active by mutableStateOf<Video?>(null)
         private set
+    internal var playerVisible by mutableStateOf(false)
+        private set
     internal var positionMs by mutableLongStateOf(0L)
         private set
     internal var playing by mutableStateOf(false)
@@ -82,7 +84,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         }
     }
 
-    val canGoBack get() = settings || outbox || active != null || busy
+    val canGoBack get() = settings || outbox || playerVisible || busy
 
     fun back() {
         when {
@@ -90,7 +92,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
             settings -> settings = false
             outbox -> outbox = false
             selection != null -> exitEditor()
-            else -> closeVideo()
+            else -> showLibrary()
         }
     }
 
@@ -136,6 +138,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     internal fun restoreSession(id: String) {
         val video = videos.firstOrNull { it.id == id } ?: return
         active = video
+        playerVisible = true
         saved = video.resume
         sample()
     }
@@ -146,9 +149,20 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         scope.cancel()
     }
 
+    internal fun showLibrary() {
+        sample()
+        checkpoint()
+        playerVisible = false
+    }
+
     internal fun open(video: Video) {
+        if (active?.id == video.id && !platform.completed) {
+            playerVisible = true
+            return
+        }
         closeVideo()
-        val point = video.resume.onPlay()
+        playerVisible = true
+        val point = library.videos.first { it.id == video.id }.resume.onPlay()
         active = video
         saved = point
         positionMs = point.positionMs
@@ -185,11 +199,13 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         checkpoint()
         platform.close()
         active = null
+        playerVisible = false
         playing = false
     }
 
     internal fun remove(video: Video) {
         if (busy) return
+        if (active?.id == video.id) closeVideo()
         library.delete(video.id)
         videos = library.videos
     }

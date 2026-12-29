@@ -59,7 +59,7 @@ fun App(model: FrameKeep, version: String) {
                     val video = model.active
                     val clip = model.selection
                     when {
-                        video == null -> LibraryScreen(model)
+                        video == null || !model.playerVisible -> LibraryScreen(model, video)
                         clip == null -> Column(Modifier.verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) { PlayerScreen(model, video) }
                         else -> ClipEditor(model, clip)
@@ -75,7 +75,7 @@ fun App(model: FrameKeep, version: String) {
 }
 
 @Composable
-private fun LibraryScreen(model: FrameKeep) {
+private fun ColumnScope.LibraryScreen(model: FrameKeep, active: Video?) {
     var deleting by remember { mutableStateOf<Video?>(null) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Button(model.platform::pickVideo, enabled = !model.busy) { Text("Import video") }
@@ -83,7 +83,7 @@ private fun LibraryScreen(model: FrameKeep) {
         TextButton({ model.settings = true }) { Text("Email settings") }
     }
     if (model.videos.isEmpty()) Text("Import a video from Files or share one with Frame Keep.")
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(model.videos, key = { it.id }) { video ->
             val completed = video.resume.completed
             val color = if (completed) Color(0xFF929A9D) else MaterialTheme.colorScheme.onSurface
@@ -103,6 +103,7 @@ private fun LibraryScreen(model: FrameKeep) {
             }
         }
     }
+    if (active != null) MiniPlayer(model, active)
     deleting?.let { video ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete video?") },
             text = { Text(video.name) }, dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
@@ -112,7 +113,7 @@ private fun LibraryScreen(model: FrameKeep) {
 
 @Composable
 private fun PlayerScreen(model: FrameKeep, video: Video) {
-    TextButton(model::closeVideo, enabled = !model.busy) { Text("Library") }
+    TextButton(model::showLibrary, enabled = !model.busy) { Text("Library") }
     Text(video.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
     VideoSurface(model.platform, false, Modifier.fillMaxWidth().aspectRatio(16f / 9).background(Color.Black))
     var dragging by remember(video.id) { mutableStateOf<Float?>(null) }
@@ -130,12 +131,56 @@ private fun PlayerScreen(model: FrameKeep, video: Video) {
         Button(model::togglePlayback) { Text(if (model.playing) "Pause" else "Play") }
         OutlinedButton({ model.seek(model.positionMs + 15000) }) { Text("+15 s") }
     }
+    SpeedControls(model)
+    Button(model::edit, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Create clip") }
+}
+
+@Composable
+private fun SpeedControls(model: FrameKeep) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton({ model.changeSpeed(false) }, enabled = model.speed.tenths > 10) { Text("−") }
         Text("${model.speed.rate}×", Modifier.padding(horizontal = 24.dp))
         OutlinedButton({ model.changeSpeed(true) }, enabled = model.speed.tenths < 30) { Text("+") }
     }
-    Button(model::edit, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Create clip") }
+}
+
+@Composable
+private fun MiniPlayer(model: FrameKeep, video: Video) {
+    var showSpeed by remember(video.id) { mutableStateOf(false) }
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clickable { model.open(video) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    VideoThumbnail(model.platform, model.videoPath(video), Modifier.size(48.dp, 36.dp))
+                    Text(video.name, Modifier.weight(1f).padding(horizontal = 8.dp),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val remaining = model.speed.remainingTimeMs(video.durationMs, model.positionMs)
+                    Text("${clock(remaining)} left", color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium)
+                }
+                TextButton(model::closeVideo, modifier = Modifier.width(48.dp),
+                    contentPadding = PaddingValues(0.dp)) { Text("×", style = MaterialTheme.typography.titleLarge) }
+            }
+            LinearProgressIndicator({ model.positionMs.toFloat() / video.durationMs }, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ model.seek(model.positionMs - 15000) }, contentPadding = PaddingValues(4.dp)) {
+                    Text("−15 s")
+                }
+                Button(model::togglePlayback, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text(if (model.playing) "Pause" else "Play")
+                }
+                TextButton({ model.seek(model.positionMs + 15000) }, contentPadding = PaddingValues(4.dp)) {
+                    Text("+15 s")
+                }
+                TextButton({ showSpeed = !showSpeed }, contentPadding = PaddingValues(4.dp)) {
+                    Text("${model.speed.rate}×")
+                }
+            }
+            if (showSpeed) SpeedControls(model)
+        }
+    }
 }
 
 @Composable
