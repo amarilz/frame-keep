@@ -1,0 +1,45 @@
+name: Sync develop after release merge
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Fast-forward develop
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+
+      - name: Fast-forward develop to main
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git fetch origin \
+            refs/heads/main:refs/remotes/origin/main \
+            refs/heads/develop:refs/remotes/origin/develop
+
+          main="$(git rev-parse refs/remotes/origin/main)"
+          develop="$(git rev-parse refs/remotes/origin/develop)"
+
+          if git merge-base --is-ancestor "$main" "$develop"; then
+            echo "develop already contains the latest main commit."
+          elif git merge-base --is-ancestor "$develop" "$main"; then
+            git push origin "$main:refs/heads/develop"
+          else
+            echo "::warning::main and develop have diverged. Merge main into develop to keep its new commits."
+          fi

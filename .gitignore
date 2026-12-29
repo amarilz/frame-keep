@@ -1,27 +1,59 @@
-# Compiled class file
-*.class
+# Kotlin, Gradle, and Android Studio
+*.iml
+.kotlin
+.gradle
+**/build/
+!src/**/build/
+local.properties
+.idea
+captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
 
-# Log file
-*.log
+# Xcode and iOS build artifacts
+xcuserdata/
+DerivedData/
+*.xcresult/
+*.ipa
+*.dSYM/
+*.dSYM.zip
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+*.xcarchive
 
-# BlueJ files
-*.ctxt
+# Local configuration and signing material
+*.local.xcconfig
+.env
+.env.*
+!.env.example
+keystore.properties
+key.properties
+*.jks
+*.keystore
+*.p12
+*.cer
+*.pfx
+*.p8
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8
+ExportOptions.plist
 
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
+# OS and JavaScript tooling
+.DS_Store
+node_modules/
 
-# Package Files #
-*.jar
-*.war
-*.nar
-*.ear
-*.zip
-*.tar.gz
-*.rar
+# Secrets / Env
+*secret*
+*credentials*
 
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
-replay_pid*
-
-# Kotlin Gradle plugin data, see https://kotlinlang.org/docs/whatsnew20.html#new-directory-for-kotlin-data-in-gradle-projects
-.kotlin/
+# Avoid versioning the app screenshots
+screenshots
