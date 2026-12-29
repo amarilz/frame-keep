@@ -56,7 +56,7 @@ class AndroidHost(context: Context, private val picker: () -> Unit, ready: (Fram
                 val resolver = app.contentResolver
                 val name = withContext(Dispatchers.IO) {
                     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Video"
+                        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: uri.lastPathSegment ?: "Video"
                 }
                 host.importSource(name, { requireNotNull(resolver.openInputStream(uri)).source() }) {}
             } catch (_: Exception) {
