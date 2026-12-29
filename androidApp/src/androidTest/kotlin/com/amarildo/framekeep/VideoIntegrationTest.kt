@@ -4,6 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import android.media.MediaMetadataRetriever
 import android.os.SystemClock
+import android.graphics.Rect
+import android.view.MotionEvent
+import android.view.InputDevice
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
@@ -17,7 +20,8 @@ class VideoIntegrationTest {
 
     private fun find(node: AccessibilityNodeInfo?, text: String): AccessibilityNodeInfo? {
         if (node == null) return null
-        if (node.text?.toString()?.startsWith(text) == true && (text != "+" || node.text.toString() == text)) return node
+        if (node.contentDescription?.toString() == text || node.text?.toString() == text) return node
+        if (text.endsWith(":") && node.text?.toString()?.startsWith(text) == true) return node
         for (index in 0 until node.childCount) {
             find(node.getChild(index), text)?.let { return it }
         }
@@ -47,8 +51,32 @@ class VideoIntegrationTest {
         error("Could not tap $text")
     }
 
+    private fun shortenClip() {
+        val bounds = Rect()
+        waitFor("Clip timeline").getBoundsInScreen(bounds)
+
+        assertTrue(bounds.toString(), bounds.width() > 0 && bounds.height() > 0)
+        val start = SystemClock.uptimeMillis()
+        for (step in 0..20) {
+            val action = when (step) {
+                0 -> MotionEvent.ACTION_DOWN
+                20 -> MotionEvent.ACTION_UP
+                else -> MotionEvent.ACTION_MOVE
+            }
+            val x = bounds.left + bounds.width() * (0.01f + step * 0.025f)
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, bounds.centerY().toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                assertTrue(ui.injectInputEvent(event, true))
+            } finally {
+                event.recycle()
+            }
+            SystemClock.sleep(15)
+        }
+    }
+
     @Test
-    fun sharedVideoCanBePlayedExportedAndReopenedWithoutDuplication() {
+    fun sharedVideoCanBeTrimmedExportedAndReopened() {
         val file = File(context.cacheDir, "fixture.mp4")
         instrumentation.context.assets.open(file.name).use { input ->
             file.outputStream().use { input.copyTo(it) }
@@ -65,9 +93,11 @@ class VideoIntegrationTest {
             if (find(ui.rootInActiveWindow, "1.1×") == null) click("+")
             waitFor("1.1×")
             click("Create clip")
-            waitFor("Estimated size")
+            waitFor("Estimated size:")
+            shortenClip()
+            val afterDrag = labels(ui.rootInActiveWindow)
             click("Export clip")
-            waitFor("Actual size")
+            waitFor("Actual size:")
             assertTrue(waitFor("Set up email").isVisibleToUser)
             val draft = File(context.filesDir, "draft.mp4")
             val reader = MediaMetadataRetriever()
@@ -76,12 +106,13 @@ class VideoIntegrationTest {
                 assertTrue(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes")
                 assertTrue(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
                 val duration = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
-                assertTrue("Clip duration: $duration", duration in 7900..8100)
+                assertTrue("Clip duration: $duration. Selection: $afterDrag. Result: ${labels(ui.rootInActiveWindow)}", duration in 3600..4600)
             } finally {
                 reader.release()
             }
             click("Cancel")
             click("Library")
+            waitFor("Import video")
             waitFor("fixture.mp4")
             click("fixture.mp4")
             waitFor("1.1×")

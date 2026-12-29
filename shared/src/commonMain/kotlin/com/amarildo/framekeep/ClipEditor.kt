@@ -1,7 +1,10 @@
 package com.amarildo.framekeep
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +16,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -27,9 +32,9 @@ internal fun ClipEditor(model: FrameKeep, clip: ClipSelection) {
         TextButton(model::exitEditor, enabled = !model.busy) { Text("Cancel") }
         Text("Create clip", style = MaterialTheme.typography.titleLarge)
         if (size == null) {
-            VideoSurface(model.platform, true, Modifier.fillMaxWidth().aspectRatio(16f / 9))
+            if (!model.busy) VideoSurface(model.platform, true, Modifier.fillMaxWidth().aspectRatio(16f / 9))
             Timeline(model, clip)
-            Text("${clock(clip.startMs)} – ${clock(clip.endMs)} · ${clock(clip.durationMs)}")
+            Text("${clipTime(clip.startMs)} – ${clipTime(clip.endMs)} · ${clipTime(clip.durationMs)}")
             Text("Estimated size: ${videoSize(clip.estimatedBytes(model.videoBytes))}")
             Button({ model.export(false) }, Modifier.fillMaxWidth(), enabled = !model.busy) {
                 Text(if (model.busy) "Exporting…" else "Export clip")
@@ -58,31 +63,23 @@ private fun Timeline(model: FrameKeep, clip: ClipSelection) {
     }
     val color = MaterialTheme.colorScheme.primary
     val current by rememberUpdatedState(clip)
-    Canvas(Modifier.fillMaxWidth().height(64.dp).pointerInput(origin, span, model.busy) {
+    Canvas(Modifier.fillMaxWidth().height(64.dp).semantics { contentDescription = "Clip timeline" }.pointerInput(origin, span, model.busy) {
         if (model.busy) return@pointerInput
-        var initial = current
-        var handle = Handle.WINDOW
-        var delta = 0f
-        var result = initial
-        val radius = 18.dp.toPx()
+        val radius = 24.dp.toPx()
         fun x(ms: Long) = (ms - origin).toFloat() / span * size.width
-        detectDragGestures(
-            onDragStart = { point ->
-                initial = current
-                result = initial
-                delta = 0f
-                val left = abs(point.x - x(initial.startMs))
-                val right = abs(point.x - x(initial.endMs))
-                handle = when {
-                    left < radius && left < right -> Handle.START
-                    right < radius -> Handle.END
-                    else -> Handle.WINDOW
-                }
-            },
-            onDrag = { change, amount ->
-                change.consume()
-                delta += amount.x
-                val shift = (delta / size.width * span).roundToLong()
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            val initial = current
+            val left = abs(down.position.x - x(initial.startMs))
+            val right = abs(down.position.x - x(initial.endMs))
+            val handle = when {
+                left < radius && left < right -> Handle.START
+                right < radius -> Handle.END
+                else -> Handle.WINDOW
+            }
+            var result = initial
+            fun drag(position: Float) {
+                val shift = ((position - down.position.x) / size.width * span / 100).roundToLong() * 100
                 result = when (handle) {
                     Handle.START -> initial.resizeStart((initial.startMs + shift)
                         .coerceIn(origin, initial.endMs - minOf(1000L, initial.durationMs)))
@@ -92,10 +89,17 @@ private fun Timeline(model: FrameKeep, clip: ClipSelection) {
                         .coerceIn(origin, origin + span - initial.durationMs))
                 }
                 model.preview(result, false, if (handle == Handle.END) result.endMs else result.startMs)
-            },
-            onDragEnd = { model.preview(result, true) },
-            onDragCancel = { model.preview(result, true) },
-        )
+            }
+            val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                change.consume()
+                drag(change.position.x)
+            } ?: return@awaitEachGesture
+            horizontalDrag(first.id) { change ->
+                change.consume()
+                drag(change.position.x)
+            }
+            model.preview(result, true)
+        }
     }) {
         val left = (clip.startMs - origin).toFloat() / span * size.width
         val right = (clip.endMs - origin).toFloat() / span * size.width
@@ -110,4 +114,9 @@ private fun Timeline(model: FrameKeep, clip: ClipSelection) {
         Text(clock(origin))
         Text(clock(origin + span))
     }
+}
+
+private fun clipTime(ms: Long): String {
+    val fraction = ms % 1000
+    return if (fraction == 0L) clock(ms) else "${clock(ms)}.${fraction.toString().padStart(3, '0').trimEnd('0')}"
 }
