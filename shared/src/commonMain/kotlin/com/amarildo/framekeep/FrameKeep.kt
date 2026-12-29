@@ -202,6 +202,14 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         playing = false
     }
 
+    internal fun setWatched(video: Video, watched: Boolean) {
+        if (busy) return
+        if (active?.id == video.id) closeVideo()
+        val point = if (watched) ResumePoint(video.durationMs, completed = true) else ResumePoint()
+        library.updatePosition(video.id, point)
+        videos = library.videos
+    }
+
     internal fun remove(video: Video) {
         if (busy) return
         if (active?.id == video.id) closeVideo()

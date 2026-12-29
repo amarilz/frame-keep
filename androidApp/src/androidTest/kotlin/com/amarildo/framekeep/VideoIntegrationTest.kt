@@ -52,6 +52,15 @@ class VideoIntegrationTest {
         error("Could not tap $text")
     }
 
+    private fun longPress(text: String) {
+        var node: AccessibilityNodeInfo? = waitFor(text)
+        while (node != null) {
+            if (node.isLongClickable && node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return
+            node = node.parent
+        }
+        error("Could not long press $text")
+    }
+
     private fun shortenClip() {
         val bounds = Rect()
         waitFor("Clip timeline").getBoundsInScreen(bounds)
@@ -144,7 +153,32 @@ class VideoIntegrationTest {
             waitFor("1.1×")
             click("Library")
             waitFor("Import video")
+            val second = File(context.cacheDir, "second.mp4")
+            file.copyTo(second, overwrite = true)
+            second.appendBytes(byteArrayOf(0))
+            try {
+                context.startActivity(Intent(intent).putExtra(Intent.EXTRA_STREAM, Uri.fromFile(second)))
+                waitFor("second.mp4")
+                waitFor("Import video")
+                assertTrue(labels(ui.rootInActiveWindow).count { it == "fixture.mp4" } == 2)
+                longPress("second.mp4")
+                click("Mark as watched")
+                waitFor("Completed")
+                waitFor("Stop playback")
+                longPress("second.mp4")
+                click("Delete")
+                waitFor("Delete video?")
+                click("Delete")
+            } finally {
+                second.delete()
+            }
             click("Stop playback")
+            longPress("fixture.mp4")
+            click("Mark as watched")
+            waitFor("Completed")
+            longPress("fixture.mp4")
+            click("Mark as unwatched")
+            waitFor("00:00 / 00:08")
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             file.delete()

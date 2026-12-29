@@ -2,6 +2,7 @@ package com.amarildo.framekeep
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
@@ -91,6 +92,7 @@ fun App(model: FrameKeep, version: String) {
 
 @Composable
 private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
+    var selected by remember { mutableStateOf<Video?>(null) }
     var deleting by remember { mutableStateOf<Video?>(null) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Button(model.platform::pickVideo, enabled = !model.busy) { Text("Import video") }
@@ -103,7 +105,12 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
             val completed = video.resume.completed
             val color = if (completed) Color(0xFF929A9D) else MaterialTheme.colorScheme.onSurface
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
-                .clickable(enabled = !model.busy) { model.open(video) }.padding(14.dp),
+                .combinedClickable(
+                    enabled = !model.busy,
+                    onLongClickLabel = "Video actions",
+                    onLongClick = { selected = video },
+                    onClick = { model.open(video) },
+                ).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 VideoThumbnail(model.platform, model.videoPath(video), Modifier.size(72.dp, 52.dp))
                 Spacer(Modifier.width(10.dp))
@@ -114,9 +121,26 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
                     LinearProgressIndicator({ video.resume.positionMs.toFloat() / video.durationMs },
                         Modifier.fillMaxWidth(), color = if (completed) color else MaterialTheme.colorScheme.primary)
                 }
-                TextButton({ deleting = video }, enabled = !model.busy) { Text("Delete") }
             }
         }
+    }
+    selected?.let { video ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(video.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    TextButton({
+                        model.setWatched(video, !video.resume.completed)
+                        selected = null
+                    }) { Text(if (video.resume.completed) "Mark as unwatched" else "Mark as watched") }
+                    TextButton({ selected = null; deleting = video }) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = { TextButton({ selected = null }) { Text("Cancel") } },
+        )
     }
     deleting?.let { video ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete video?") },
