@@ -13,7 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
@@ -29,8 +29,10 @@ internal fun ClipEditor(model: FrameKeep, clip: ClipSelection) {
     val queue by model.queue.state.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(model::exitEditor, enabled = !model.busy) { Text("Cancel") }
-        Text("Create clip", style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(model::exitEditor, enabled = !model.busy) { Text("Cancel") }
+            Text("Create clip", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        }
         if (size == null) {
             if (!model.busy) VideoSurface(model.platform, true, Modifier.fillMaxWidth().aspectRatio(16f / 9))
             Timeline(model, clip)
@@ -62,6 +64,7 @@ private fun Timeline(model: FrameKeep, clip: ClipSelection) {
         (clip.startMs - 60_000L).coerceIn(0, clip.videoMs - span)
     }
     val color = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.surfaceVariant
     val current by rememberUpdatedState(clip)
     Canvas(Modifier.fillMaxWidth().height(64.dp).semantics { contentDescription = "Clip timeline" }.pointerInput(origin, span, model.busy) {
         if (model.busy) return@pointerInput
@@ -103,7 +106,7 @@ private fun Timeline(model: FrameKeep, clip: ClipSelection) {
     }) {
         val left = (clip.startMs - origin).toFloat() / span * size.width
         val right = (clip.endMs - origin).toFloat() / span * size.width
-        drawRect(Color(0xFF313B3F))
+        drawRect(track)
         drawRect(color.copy(alpha = 0.25f), Offset(left, 0f), Size(right - left, size.height))
         for (x in listOf(left, right)) {
             drawLine(color, Offset(x, 0f), Offset(x, size.height), 5.dp.toPx())
