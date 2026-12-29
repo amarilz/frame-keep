@@ -1,0 +1,31 @@
+import XCTest
+
+final class VideoTests: XCTestCase {
+    let app = XCUIApplication()
+
+    private func tap(_ title: String) {
+        let button = app.buttons[title]
+        XCTAssertTrue(button.waitForExistence(timeout: 15), app.debugDescription)
+        button.tap()
+    }
+
+    func testImportPlaybackAndClipReview() {
+        continueAfterFailure = false
+        app.launchEnvironment["FRAME_KEEP_TEST_DIRECTORY"] = UUID().uuidString
+        app.launchEnvironment["FRAME_KEEP_TEST_VIDEO"] = "fixture.mp4"
+        app.launch()
+        tap("+")
+        XCTAssertTrue(app.staticTexts["1.1×"].waitForExistence(timeout: 5))
+        tap("Create clip")
+        tap("Export clip")
+        XCTAssertTrue(app.buttons["Set up email"].waitForExistence(timeout: 20), app.debugDescription)
+        tap("Cancel")
+        tap("Library")
+        XCTAssertTrue(app.staticTexts["fixture.mp4"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "FRAME_KEEP_TEST_VIDEO")
+        app.launch()
+        app.staticTexts["fixture.mp4"].tap()
+        XCTAssertTrue(app.staticTexts["1.1×"].waitForExistence(timeout: 10), app.debugDescription)
+    }
+}

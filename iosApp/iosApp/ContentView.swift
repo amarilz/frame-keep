@@ -17,6 +17,12 @@ final class AppHost: ObservableObject {
         model = FrameKeep(directory: root.path, platform: platform,
                           vault: KeychainSettings(), factory: AppleSmtpFactory())
         platform.model = model
+        #if DEBUG
+        if let fixture = ProcessInfo.processInfo.environment["FRAME_KEEP_TEST_VIDEO"] {
+            let url = root.deletingLastPathComponent().appendingPathComponent(fixture)
+            model.importVideo(name: url.lastPathComponent, path: url.path) { _ in }
+        }
+        #endif
     }
 
     func importSharedVideo() {

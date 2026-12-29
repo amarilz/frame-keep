@@ -14,7 +14,26 @@
 		B20200000000000000000003 /* Embed App Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (B20200000000000000000001, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXCopyFilesBuildPhase section */
 
+/* Begin PBXContainerItemProxy section */
+		A10100000000000000000009 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BACDF88E4A4DD16A9637D5A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B81776D22895229CB5916A42;
+			remoteInfo = iosApp;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		A10100000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B81776D22895229CB5916A42 /* iosApp */;
+			targetProxy = A10100000000000000000009 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin PBXFileReference section */
+		A10100000000000000000003 /* iosAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20200000000000000000002 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6A532F7C39A7D329F292BA24 /* FrameKeep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FrameKeep.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -31,6 +50,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A10100000000000000000002 /* iosAppUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = iosAppUITests;
+			sourceTree = "<group>";
+		};
 		B20200000000000000000006 = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (B20200000000000000000004, ); path = ShareExtension; sourceTree = "<group>"; };
 		81F4DF751891740E6670FE10 /* iosApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -63,6 +87,7 @@
 			children = (
 				089FB295EB87A81DFFFB9341 /* Configuration */,
 				81F4DF751891740E6670FE10 /* iosApp */,
+				A10100000000000000000002 /* iosAppUITests */,
 				B20200000000000000000006 /* ShareExtension */,
 				A174BE4B0F4B034D0A969DEA /* Products */,
 			);
@@ -71,6 +96,7 @@
 		A174BE4B0F4B034D0A969DEA /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				A10100000000000000000003 /* iosAppUITests.xctest */,
 				B20200000000000000000002 /* ShareExtension.appex */,
 				6A532F7C39A7D329F292BA24 /* FrameKeep.app */,
 			);
@@ -80,6 +106,25 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		A10100000000000000000001 /* iosAppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10100000000000000000005 /* Build configuration list for PBXNativeTarget "iosAppUITests" */;
+			buildPhases = (
+				A10100000000000000000004 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10100000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10100000000000000000002 /* iosAppUITests */,
+			);
+			name = iosAppUITests;
+			productName = iosAppUITests;
+			productReference = A10100000000000000000003 /* iosAppUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		B20200000000000000000005 /* ShareExtension */ = {
 			isa = PBXNativeTarget;
             buildConfigurationList = B20200000000000000000007;
@@ -126,6 +171,7 @@
 				LastSwiftUpdateCheck = 1620;
 				LastUpgradeCheck = 1620;
 				TargetAttributes = {
+					A10100000000000000000001 = {TestTargetID = B81776D22895229CB5916A42; };
 					B81776D22895229CB5916A42 = {
 						CreatedOnToolsVersion = 16.2;
 					};
@@ -145,6 +191,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				A10100000000000000000001 /* iosAppUITests */,
 				B20200000000000000000005 /* ShareExtension */,
 				B81776D22895229CB5916A42 /* iosApp */,
 			);
@@ -184,6 +231,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A10100000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B20200000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		5C684184DF55B9CDABFD3BBF /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -195,6 +249,40 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		A10100000000000000000006 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.amarildo.framekeep.uitest.debug;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = iosApp;
+			};
+			name = Debug;
+		};
+		A10100000000000000000007 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.amarildo.framekeep.uitest;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = iosApp;
+			};
+			name = Release;
+		};
 		B20200000000000000000010 /* Debug */ = {
 			isa = XCBuildConfiguration;
             buildSettings = {
@@ -413,6 +501,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A10100000000000000000005 /* Build configuration list for PBXNativeTarget "iosAppUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10100000000000000000006 /* Debug */,
+				A10100000000000000000007 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		B20200000000000000000007 = {isa = XCConfigurationList; buildConfigurations = (B20200000000000000000010, B20200000000000000000011, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		9C22DEC7E18704052B03F958 /* Build configuration list for PBXProject "iosApp" */ = {
 			isa = XCConfigurationList;

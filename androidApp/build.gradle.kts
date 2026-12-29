@@ -12,6 +12,7 @@ kotlin {
 }
 dependencies {
     implementation(project(":shared"))
+    androidTestImplementation(libs.androidx.testRunner)
 
     implementation(libs.androidx.activity.compose)
 
@@ -21,6 +22,7 @@ dependencies {
 
 android {
     namespace = "com.amarildo.framekeep"
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("test-fixtures"))
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -31,6 +33,7 @@ android {
         applicationId = "com.amarildo.framekeep"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
         versionName = "1.0"
     }
@@ -39,7 +42,15 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    if (providers.gradleProperty("framekeep.integration").orNull == "true") {
+        testBuildType = "integration"
+    }
     buildTypes {
+        create("integration") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".integration"
+            matchingFallbacks += "debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
