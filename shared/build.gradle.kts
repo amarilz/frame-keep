@@ -42,6 +42,9 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies {
+            implementation(libs.media3.exoplayer)
+            implementation(libs.media3.session)
+            implementation(libs.media3.transformer)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
         }

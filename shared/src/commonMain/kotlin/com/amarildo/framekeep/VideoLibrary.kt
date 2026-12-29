@@ -43,7 +43,11 @@ internal class VideoLibrary(private val directory: Path) {
 
     fun path(video: Video): Path = directory / video.id
 
-    fun importVideo(name: String, source: Source, inspect: (Path) -> Long): Video {
+    fun importVideo(name: String, source: Source, inspect: (Path) -> Long): Video =
+        commitImport(prepareImport(name, source, inspect = inspect))
+
+    fun prepareImport(name: String, source: Source, existing: List<Video> = videos,
+                      inspect: (Path) -> Long): Video {
         val temp = directory / "import.tmp"
         try {
             val content = HashingSource.sha256(source)
@@ -53,16 +57,25 @@ internal class VideoLibrary(private val directory: Path) {
                 content.close()
             }
             val id = content.hash.hex()
-            entries.firstOrNull { it.id == id }?.let { return it }
+            existing.firstOrNull { it.id == id }?.let { return it }
             val duration = inspect(temp)
             require(duration > 0) { "Invalid video duration" }
-            val video = Video(id, name, duration)
-            files.atomicMove(temp, path(video))
-            save(listOf(video) + entries, speed)
-            return video
-        } finally {
+            return Video(id, name, duration)
+        } catch (e: Exception) {
             files.delete(temp)
+            throw e
         }
+    }
+
+    fun commitImport(video: Video): Video {
+        val temp = directory / "import.tmp"
+        entries.firstOrNull { it.id == video.id }?.let {
+            files.delete(temp)
+            return it
+        }
+        files.atomicMove(temp, path(video))
+        save(listOf(video) + entries, speed)
+        return video
     }
 
     fun updateSpeed(value: PlaybackSpeed) = save(videos, value)

@@ -1,5 +1,19 @@
 package com.amarildo.framekeep
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.UIKitView
 import androidx.compose.ui.window.ComposeUIViewController
+import platform.UIKit.UIView
 
-fun MainViewController() = ComposeUIViewController { App() }
+interface AppleVideoPlatform : VideoPlatform {
+    fun surface(preview: Boolean): UIView
+}
+
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@Composable
+internal actual fun VideoSurface(platform: VideoPlatform, preview: Boolean, modifier: Modifier) {
+    UIKitView(factory = { (platform as AppleVideoPlatform).surface(preview) }, modifier = modifier)
+}
+
+fun MainViewController(model: FrameKeep) = ComposeUIViewController { App(model) }

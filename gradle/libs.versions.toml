@@ -12,6 +12,9 @@ kotlin = "2.5.0"
 material3 = "1.13.0"
 
 [libraries]
+media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version = "1.8.0" }
+media3-session = { module = "androidx.media3:media3-session", version = "1.8.0" }
+media3-transformer = { module = "androidx.media3:media3-transformer", version = "1.8.0" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version = "1.11.0" }
 okio = { module = "com.squareup.okio:okio", version = "3.18.2" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.13.0" }

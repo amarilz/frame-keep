@@ -1,5 +1,6 @@
 package com.amarildo.framekeep
 
+@ConsistentCopyVisibility
 internal data class ClipSelection private constructor(
     val videoMs: Long,
     val startMs: Long,
