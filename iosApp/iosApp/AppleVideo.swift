@@ -84,7 +84,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard let url = urls.first, let model else { return }
         let scoped = url.startAccessingSecurityScopedResource()
-        model.importVideo(name: url.lastPathComponent, path: url.path) {
+        model.importVideo(name: url.lastPathComponent, path: url.path) { _ in
             if scoped { url.stopAccessingSecurityScopedResource() }
         }
     }

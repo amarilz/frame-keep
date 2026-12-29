@@ -6,11 +6,21 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		B20200000000000000000001 /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B20200000000000000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B20200000000000000000003 /* Embed App Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (B20200000000000000000001, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		B20200000000000000000002 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6A532F7C39A7D329F292BA24 /* FrameKeep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FrameKeep.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B20200000000000000000004 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, ); target = B20200000000000000000005; };
 		3B794A207E018000EE1859C7 /* Exceptions for "iosApp" folder in "iosApp" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -21,6 +31,7 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		B20200000000000000000006 = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (B20200000000000000000004, ); path = ShareExtension; sourceTree = "<group>"; };
 		81F4DF751891740E6670FE10 /* iosApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -52,6 +63,7 @@
 			children = (
 				089FB295EB87A81DFFFB9341 /* Configuration */,
 				81F4DF751891740E6670FE10 /* iosApp */,
+				B20200000000000000000006 /* ShareExtension */,
 				A174BE4B0F4B034D0A969DEA /* Products */,
 			);
 			sourceTree = "<group>";
@@ -59,6 +71,7 @@
 		A174BE4B0F4B034D0A969DEA /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				B20200000000000000000002 /* ShareExtension.appex */,
 				6A532F7C39A7D329F292BA24 /* FrameKeep.app */,
 			);
 			name = Products;
@@ -67,6 +80,18 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		B20200000000000000000005 /* ShareExtension */ = {
+			isa = PBXNativeTarget;
+            buildConfigurationList = B20200000000000000000007;
+            buildPhases = (B20200000000000000000008, );
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (B20200000000000000000006, );
+            name = ShareExtension;
+            productName = ShareExtension;
+            productReference = B20200000000000000000002;
+            productType = "com.apple.product-type.app-extension";
+        };
 		B81776D22895229CB5916A42 /* iosApp */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E65959B4913A3052AE4CFB7F /* Build configuration list for PBXNativeTarget "iosApp" */;
@@ -74,6 +99,7 @@
 				CBBC928C4D97DF3D5672443D /* Compile Kotlin Framework */,
 				5C684184DF55B9CDABFD3BBF /* Sources */,
 				D5DA5CE14A97B9246781713A /* Frameworks */,
+				B20200000000000000000003 /* Embed App Extensions */,
 				D399854075BA763721EC1C5F /* Resources */,
 			);
 			buildRules = (
@@ -119,6 +145,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				B20200000000000000000005 /* ShareExtension */,
 				B81776D22895229CB5916A42 /* iosApp */,
 			);
 		};
@@ -157,6 +184,7 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		B20200000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		5C684184DF55B9CDABFD3BBF /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -167,6 +195,40 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		B20200000000000000000010 /* Debug */ = {
+			isa = XCBuildConfiguration;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = FrameKeep.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = ShareExtension/Info.plist;
+                INFOPLIST_KEY_CFBundleDisplayName = "Frame Keep";
+                PRODUCT_BUNDLE_IDENTIFIER = "$(FRAMEKEEP_APP_ID).share";
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SKIP_INSTALL = YES;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Debug;
+        };
+		B20200000000000000000011 /* Release */ = {
+			isa = XCBuildConfiguration;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = FrameKeep.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = ShareExtension/Info.plist;
+                INFOPLIST_KEY_CFBundleDisplayName = "Frame Keep";
+                PRODUCT_BUNDLE_IDENTIFIER = "$(FRAMEKEEP_APP_ID).share";
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SKIP_INSTALL = YES;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Release;
+        };
 		A31EDC3D1CF4C38E197315BC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReferenceAnchor = 089FB295EB87A81DFFFB9341 /* Configuration */;
@@ -221,7 +283,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -280,7 +342,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -302,6 +364,7 @@
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = FrameKeep.entitlements;
 				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -330,6 +393,7 @@
 				DEVELOPMENT_TEAM = "${TEAM_ID}";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = FrameKeep.entitlements;
 				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -349,6 +413,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		B20200000000000000000007 = {isa = XCConfigurationList; buildConfigurations = (B20200000000000000000010, B20200000000000000000011, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		9C22DEC7E18704052B03F958 /* Build configuration list for PBXProject "iosApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

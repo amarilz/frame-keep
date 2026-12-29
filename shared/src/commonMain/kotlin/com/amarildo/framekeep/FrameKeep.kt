@@ -102,18 +102,19 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         }
     }
 
-    fun importVideo(name: String, path: String, finished: () -> Unit) {
+    fun importVideo(name: String, path: String, finished: (Boolean) -> Unit) {
         importSource(name, { fs.source(path.toPath()) }, finished)
     }
 
-    internal fun importSource(name: String, source: () -> okio.Source, finished: () -> Unit) {
+    internal fun importSource(name: String, source: () -> okio.Source, finished: (Boolean) -> Unit) {
         if (busy || selection != null) {
             error = "Finish the current operation before importing another video."
-            finished()
+            finished(false)
             return
         }
         busy = true
         scope.launch {
+            var success = false
             try {
                 val existing = videos
                 val video = withContext(Dispatchers.IO) {
@@ -122,11 +123,12 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
                 settings = false
                 outbox = false
                 open(library.commitImport(video))
+                success = true
             } catch (_: Exception) {
                 error = "This video could not be imported."
             } finally {
                 busy = false
-                finished()
+                finished(success)
             }
         }
     }
