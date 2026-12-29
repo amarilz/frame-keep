@@ -122,7 +122,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         close()
         self.title = title
         let item = AVPlayerItem(url: URL(fileURLWithPath: path))
-        item.audioTimePitchAlgorithm = .spectral
+        item.audioTimePitchAlgorithm = .timeDomain
         player.replaceCurrentItem(with: item)
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
             object: item, queue: .main) { [weak self] _ in
