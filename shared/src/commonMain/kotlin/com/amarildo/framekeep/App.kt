@@ -116,8 +116,10 @@ private fun PlayerScreen(model: FrameKeep, video: Video) {
     Slider(position.toFloat(), { dragging = it }, valueRange = 0f..video.durationMs.toFloat(),
         onValueChangeFinished = { dragging?.let { model.seek(it.toLong()) }; dragging = null })
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(clock(position))
-        Text(clock(video.durationMs))
+        Text(clock(position), Modifier.weight(1f))
+        val remaining = model.speed.remainingTimeMs(video.durationMs, position)
+        Text("${clock(remaining)} left", color = MaterialTheme.colorScheme.primary)
+        Text(clock(video.durationMs), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         OutlinedButton({ model.seek(model.positionMs - 15000) }) { Text("−15 s") }

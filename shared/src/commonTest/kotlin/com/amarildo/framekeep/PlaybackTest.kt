@@ -5,6 +5,21 @@ import kotlin.test.assertEquals
 
 class PlaybackTest {
     @Test
+    fun remainingTimeUsesCurrentSpeedAndSeekPosition() {
+        assertEquals(330_000L, PlaybackSpeed().remainingTimeMs(600_000, 270_000))
+        assertEquals(165_000L, PlaybackSpeed(20).remainingTimeMs(600_000, 270_000))
+        assertEquals(126_000L, PlaybackSpeed(25).remainingTimeMs(600_000, 285_000))
+    }
+
+    @Test
+    fun countdownRoundsUpUntilPlaybackEnds() {
+        val speed = PlaybackSpeed(30)
+        assertEquals(1_000L, speed.remainingTimeMs(600_000, 599_999))
+        assertEquals(0L, speed.remainingTimeMs(600_000, 600_000))
+        assertEquals(0L, speed.remainingTimeMs(600_000, 600_001))
+    }
+
+    @Test
     fun speedStepsStayWithinBounds() {
         var speed = PlaybackSpeed()
         assertEquals(speed, speed.decrease())

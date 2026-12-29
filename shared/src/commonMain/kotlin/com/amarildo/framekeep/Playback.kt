@@ -7,6 +7,13 @@ internal data class PlaybackSpeed(val tenths: Int = 10) {
 
     val rate get() = tenths / 10f
 
+    fun remainingTimeMs(durationMs: Long, positionMs: Long): Long {
+        val remainingMs = (durationMs - positionMs).coerceAtLeast(0)
+        // Round up to whole seconds so the countdown reaches zero only at the end.
+        val msPerSecond = tenths * 100L
+        return ((remainingMs + msPerSecond - 1) / msPerSecond) * 1000
+    }
+
     fun increase() = PlaybackSpeed((tenths + 1).coerceAtMost(30))
     fun decrease() = PlaybackSpeed((tenths - 1).coerceAtLeast(10))
 }
