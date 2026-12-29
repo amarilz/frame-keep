@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -20,6 +21,25 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
+val appVersionFile = rootProject.layout.projectDirectory.file("AppVersion.xcconfig")
+val appVersionSettings = Properties().apply {
+    val contents = providers.fileContents(appVersionFile).asText.get()
+    val settings = contents.lineSequence().joinToString("\n") { it.substringBefore("//") }
+    settings.reader().use { load(it) }
+}
+val appVersion = requireNotNull(appVersionSettings.getProperty("APP_VERSION")?.trim()) {
+    "APP_VERSION is required in AppVersion.xcconfig"
+}
+require(Regex("[0-9]+\\.[0-9]+\\.[0-9]+").matches(appVersion)) {
+    "APP_VERSION in AppVersion.xcconfig must use MAJOR.MINOR.PATCH"
+}
+val appBuildNumber = requireNotNull(
+    appVersionSettings.getProperty("APP_BUILD_NUMBER")?.trim()?.toIntOrNull()
+        ?.takeIf { it in 1..2_100_000_000 },
+) {
+    "APP_BUILD_NUMBER in AppVersion.xcconfig must be an integer from 1 to 2100000000"
+}
+
 android {
     namespace = "com.amarildo.framekeep"
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("test-fixtures"))
@@ -34,8 +54,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appBuildNumber
+        versionName = appVersion
     }
     packaging {
         resources {
