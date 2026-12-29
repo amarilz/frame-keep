@@ -23,9 +23,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         host = AndroidHost(this, { picker.launch(arrayOf("video/*")) }) { model = it }
+        val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             model?.let { app ->
-                App(app)
+                App(app, version)
                 BackHandler(app.canGoBack) { app.back() }
             }
         }

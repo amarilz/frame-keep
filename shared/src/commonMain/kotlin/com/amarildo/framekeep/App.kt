@@ -24,7 +24,7 @@ internal expect fun VideoSurface(platform: VideoPlatform, preview: Boolean, modi
 internal expect fun VideoThumbnail(platform: VideoPlatform, path: String, modifier: Modifier)
 
 @Composable
-fun App(model: FrameKeep) {
+fun App(model: FrameKeep, version: String) {
     val queue by model.queue.state.collectAsState()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.setForeground(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.setForeground(false) }
@@ -40,7 +40,11 @@ fun App(model: FrameKeep) {
                 else -> Column(Modifier.safeContentPadding().padding(horizontal = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Frame Keep", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Frame Keep", style = MaterialTheme.typography.headlineSmall)
+                            Text(version, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         TextButton({ model.outbox = true }, enabled = !model.busy) {
                             Text(when {
                                 queue.problem.isNotEmpty() -> "Send failed"
