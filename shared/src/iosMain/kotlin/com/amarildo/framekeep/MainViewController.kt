@@ -8,6 +8,7 @@ import platform.UIKit.UIView
 
 interface AppleVideoPlatform : VideoPlatform {
     fun surface(preview: Boolean): UIView
+    fun thumbnail(path: String): UIView
 }
 
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
@@ -17,3 +18,9 @@ internal actual fun VideoSurface(platform: VideoPlatform, preview: Boolean, modi
 }
 
 fun MainViewController(model: FrameKeep) = ComposeUIViewController { App(model) }
+
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@Composable
+internal actual fun VideoThumbnail(platform: VideoPlatform, path: String, modifier: Modifier) {
+    UIKitView(factory = { (platform as AppleVideoPlatform).thumbnail(path) }, modifier = modifier)
+}

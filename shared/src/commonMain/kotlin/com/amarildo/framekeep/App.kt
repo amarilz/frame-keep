@@ -21,6 +21,9 @@ import androidx.lifecycle.Lifecycle
 internal expect fun VideoSurface(platform: VideoPlatform, preview: Boolean, modifier: Modifier)
 
 @Composable
+internal expect fun VideoThumbnail(platform: VideoPlatform, path: String, modifier: Modifier)
+
+@Composable
 fun App(model: FrameKeep) {
     val queue by model.queue.state.collectAsState()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.setForeground(true) }
@@ -83,6 +86,8 @@ private fun LibraryScreen(model: FrameKeep) {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
                 .clickable(enabled = !model.busy) { model.open(video) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                VideoThumbnail(model.platform, model.videoPath(video), Modifier.size(72.dp, 52.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(video.name, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",

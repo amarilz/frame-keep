@@ -34,6 +34,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
 
     override init() {
         super.init()
+        player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         let audio = AVAudioSession.sharedInstance()
         try? audio.setCategory(.playback, mode: .moviePlayback)
         let commands = MPRemoteCommandCenter.shared()
@@ -98,6 +99,21 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
 
     func surface(preview: Bool) -> UIView {
         VideoView(player: preview ? previewPlayer : player)
+    }
+
+    func thumbnail(path: String) -> UIView {
+        let view = UIImageView()
+        view.contentMode = .scaleAspectFill
+        view.clipsToBounds = true
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 200, height: 150)
+        Task { [weak view] in
+            guard let result = try? await generator.image(at: .zero) else { return }
+            await MainActor.run { view?.image = UIImage(cgImage: result.image) }
+        }
+        return view
     }
 
     private func time(_ ms: Int64) -> CMTime { CMTime(value: ms, timescale: 1000) }

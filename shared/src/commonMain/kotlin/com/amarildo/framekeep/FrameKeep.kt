@@ -66,10 +66,10 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         private set
     internal var settings by mutableStateOf(false)
     internal var outbox by mutableStateOf(false)
+    internal fun videoPath(video: Video) = library.path(video).toString()
     internal val videoBytes get() = fs.metadata(library.path(checkNotNull(active))).size ?: 0L
     private var resumeAfterEditor = false
     private var saved = ResumePoint()
-
 
     init {
         fs.delete(draft)
@@ -155,7 +155,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         playing = true
         library.updatePosition(video.id, point)
         videos = library.videos
-        platform.open(library.path(video).toString(), video.name, positionMs, speed.rate)
+        platform.open(videoPath(video), video.name, positionMs, speed.rate)
     }
 
     private fun sample() {
@@ -231,7 +231,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         val video = active ?: return
         selection = clip
         actualBytes = null
-        platform.preview(library.path(video).toString(), edgeMs, clip.endMs, loop)
+        platform.preview(videoPath(video), edgeMs, clip.endMs, loop)
     }
 
     internal fun export(compress: Boolean) {
@@ -240,7 +240,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         busy = true
         platform.stopPreview()
         fs.delete(draft)
-        platform.export(library.path(video).toString(), draft.toString(), clip.startMs, clip.endMs, compress) { success ->
+        platform.export(videoPath(video), draft.toString(), clip.startMs, clip.endMs, compress) { success ->
             scope.launch {
                 busy = false
                 actualBytes = if (success) fs.metadataOrNull(draft)?.size?.takeIf { it > 0 } else null

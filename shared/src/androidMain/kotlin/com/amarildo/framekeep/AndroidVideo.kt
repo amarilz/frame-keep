@@ -9,6 +9,13 @@ import android.provider.OpenableColumns
 import android.media.MediaMetadataRetriever
 import android.view.TextureView
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.*
@@ -181,6 +188,55 @@ private class AndroidVideo(private val context: Context, private val player: Med
 @Composable
 internal actual fun VideoSurface(platform: VideoPlatform, preview: Boolean, modifier: Modifier) {
     val player = (platform as AndroidVideo).surface(preview)
-    AndroidView(factory = { TextureView(it).also(player::setVideoTextureView) },
-        modifier = modifier, onRelease = { player.clearVideoTextureView(it) })
+    AndroidView(factory = { VideoTexture(it, player) },
+        modifier = modifier, onRelease = { it.release() })
+}
+
+private class VideoTexture(context: Context, private val player: Player) : TextureView(context), Player.Listener {
+    init {
+        player.addListener(this)
+        player.setVideoTextureView(this)
+    }
+
+    override fun onVideoSizeChanged(videoSize: VideoSize) = fit(videoSize)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        fit(player.videoSize)
+    }
+
+    private fun fit(size: VideoSize) {
+        if (width <= 0 || height <= 0 || size.width <= 0 || size.height <= 0) return
+        val ratio = size.width * size.pixelWidthHeightRatio / size.height * height / width
+        val matrix = android.graphics.Matrix()
+        matrix.setScale(minOf(1f, ratio), minOf(1f, 1f / ratio), width / 2f, height / 2f)
+        setTransform(matrix)
+    }
+
+    fun release() {
+        player.removeListener(this)
+        player.clearVideoTextureView(this)
+    }
+}
+
+@Composable
+internal actual fun VideoThumbnail(platform: VideoPlatform, path: String, modifier: Modifier) {
+    val bitmap by produceState<Bitmap?>(null, path) {
+        value = withContext(Dispatchers.IO) {
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(path)
+                if (Build.VERSION.SDK_INT >= 27) {
+                    reader.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 200, 150)
+                } else {
+                    reader.getFrameAtTime(0)?.let { Bitmap.createScaledBitmap(it, 200, 150, true) }
+                }
+            } catch (_: Exception) {
+                null
+            } finally {
+                reader.release()
+            }
+        }
+    }
+    bitmap?.let { Image(it.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop) }
 }
