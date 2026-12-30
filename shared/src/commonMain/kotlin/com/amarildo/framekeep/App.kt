@@ -28,7 +28,7 @@ import org.jetbrains.compose.resources.painterResource
 internal expect fun VideoSurface(platform: VideoPlatform, preview: Boolean, modifier: Modifier)
 
 @Composable
-internal expect fun VideoThumbnail(platform: VideoPlatform, path: String, modifier: Modifier)
+internal expect fun VideoThumbnail(platform: VideoPlatform, path: String, midpointMs: Long, modifier: Modifier)
 
 @Composable
 fun App(model: FrameKeep, version: String) {
@@ -134,7 +134,8 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
                     onClick = { model.open(video) },
                 ).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                VideoThumbnail(model.platform, model.videoPath(video), Modifier.size(76.dp, 52.dp).clip(RoundedCornerShape(8.dp)))
+                VideoThumbnail(model.platform, model.videoPath(video), video.durationMs / 2,
+                    Modifier.size(76.dp, 52.dp).clip(RoundedCornerShape(8.dp)))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(video.name, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -196,7 +197,8 @@ private fun PlaybackControls(model: FrameKeep, video: Video) {
                     if (model.playerVisible) model.showLibrary() else model.open(video)
                 },
                     verticalAlignment = Alignment.CenterVertically) {
-                    VideoThumbnail(model.platform, model.videoPath(video), Modifier.size(48.dp, 36.dp).clip(RoundedCornerShape(6.dp)))
+                    VideoThumbnail(model.platform, model.videoPath(video), video.durationMs / 2,
+                        Modifier.size(48.dp, 36.dp).clip(RoundedCornerShape(6.dp)))
                     Text(video.name, Modifier.weight(1f).padding(horizontal = 8.dp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val remaining = model.speed.remainingTimeMs(video.durationMs, position)

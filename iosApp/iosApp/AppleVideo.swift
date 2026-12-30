@@ -107,7 +107,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         VideoView(player: preview ? previewPlayer : player)
     }
 
-    func thumbnail(path: String) -> UIView {
+    func thumbnail(path: String, midpointMs: Int64) -> UIView {
         let view = UIImageView()
         view.contentMode = .scaleAspectFill
         view.clipsToBounds = true
@@ -115,8 +115,11 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 200, height: 150)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let midpoint = time(midpointMs)
         Task { [weak view] in
-            guard let result = try? await generator.image(at: .zero) else { return }
+            guard let result = try? await generator.image(at: midpoint) else { return }
             await MainActor.run { view?.image = UIImage(cgImage: result.image) }
         }
         return view

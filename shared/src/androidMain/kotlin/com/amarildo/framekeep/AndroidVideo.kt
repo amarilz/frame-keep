@@ -220,16 +220,16 @@ private class VideoTexture(context: Context, private val player: Player) : Textu
 }
 
 @Composable
-internal actual fun VideoThumbnail(platform: VideoPlatform, path: String, modifier: Modifier) {
+internal actual fun VideoThumbnail(platform: VideoPlatform, path: String, midpointMs: Long, modifier: Modifier) {
     val bitmap by produceState<Bitmap?>(null, path) {
         value = withContext(Dispatchers.IO) {
             val reader = MediaMetadataRetriever()
             try {
                 reader.setDataSource(path)
                 if (Build.VERSION.SDK_INT >= 27) {
-                    reader.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 200, 150)
+                    reader.getScaledFrameAtTime(midpointMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST, 200, 150)
                 } else {
-                    reader.getFrameAtTime(0)?.let { Bitmap.createScaledBitmap(it, 200, 150, true) }
+                    reader.getFrameAtTime(midpointMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST)?.let { Bitmap.createScaledBitmap(it, 200, 150, true) }
                 }
             } catch (_: Exception) {
                 null
