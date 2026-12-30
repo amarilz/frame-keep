@@ -140,7 +140,7 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
                     Modifier.size(76.dp, 52.dp).clip(RoundedCornerShape(8.dp)))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(video.name, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(video.name, color = color)
                     Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LinearProgressIndicator({ video.resume.positionMs.toFloat() / video.durationMs },
