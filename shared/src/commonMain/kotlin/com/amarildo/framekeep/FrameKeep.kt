@@ -217,8 +217,9 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         videos = library.videos
     }
 
-    internal fun togglePlayback() {
-        if (playing) {
+    fun togglePlayback() {
+        if (active == null || selection != null) return
+        if (platform.playing) {
             platform.pause()
             sample()
             checkpoint()

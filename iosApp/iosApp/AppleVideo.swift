@@ -42,6 +42,12 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         commands.skipForwardCommand.preferredIntervals = [15]
         commands.previousTrackCommand.isEnabled = false
         commands.nextTrackCommand.isEnabled = false
+        commands.togglePlayPauseCommand.isEnabled = false
+        commands.togglePlayPauseCommand.addTarget { [weak self] _ in
+            guard let self, self.player.currentItem != nil else { return .noSuchContent }
+            DispatchQueue.main.async { [weak self] in self?.model?.togglePlayback() }
+            return .success
+        }
         commands.playCommand.addTarget { [weak self] _ in
             guard let self, self.player.currentItem != nil else { return .commandFailed }
             self.play(speed: self.speed)
@@ -124,6 +130,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         let item = AVPlayerItem(url: URL(fileURLWithPath: path))
         item.audioTimePitchAlgorithm = .timeDomain
         player.replaceCurrentItem(with: item)
+        MPRemoteCommandCenter.shared().togglePlayPauseCommand.isEnabled = true
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
             object: item, queue: .main) { [weak self] _ in
                 self?.ended = true
@@ -158,6 +165,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
     }
 
     func close() {
+        MPRemoteCommandCenter.shared().togglePlayPauseCommand.isEnabled = false
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
         player.pause()
