@@ -85,9 +85,8 @@ class VideoIntegrationTest {
         }
     }
 
-    @Test
-    fun sharedVideoCanBeTrimmedExportedAndReopened() {
-        val file = File(context.cacheDir, "fixture.mp4")
+    private fun importFixture(name: String): android.app.Activity {
+        val file = File(context.cacheDir, name)
         instrumentation.context.assets.open(file.name).use { input ->
             file.outputStream().use { input.copyTo(it) }
         }
@@ -97,7 +96,46 @@ class VideoIntegrationTest {
             putExtra(Intent.EXTRA_STREAM, Uri.fromFile(file))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val activity = instrumentation.startActivitySync(intent)
+        return instrumentation.startActivitySync(intent)
+    }
+
+    @Test
+    fun silenceIsSkippedOnlyWhenEnabled() {
+        val activity = importFixture("silence.mp4")
+        try {
+            waitFor("silence.mp4")
+            click("silence.mp4")
+            waitFor("Create clip")
+            click("Pause")
+            waitFor("Play")
+            click("Back 15 seconds")
+            if (find(ui.rootInActiveWindow, "1.1×") != null) {
+                click("1.1×")
+                click("Decrease speed")
+            } else {
+                click("1.0×")
+            }
+            click("Skip pauses")
+            waitFor("00:04 left")
+            click("Play")
+            waitFor("00:09")
+            click("Pause")
+            click("Skip pauses")
+            click("Back 15 seconds")
+            waitFor("00:12 left")
+            click("Stop playback")
+            waitFor("Import video")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            File(context.cacheDir, "silence.mp4").delete()
+        }
+    }
+
+    @Test
+    fun sharedVideoCanBeTrimmedExportedAndReopened() {
+        val activity = importFixture("fixture.mp4")
+        val file = File(context.cacheDir, "fixture.mp4")
+        val intent = activity.intent
         try {
             waitFor("Import video")
             waitFor("fixture.mp4")

@@ -8,8 +8,9 @@ import platform.Foundation.NSBundle
 import platform.UIKit.UIView
 
 interface AppleVideoPlatform : VideoPlatform {
+    fun readAudio(path: String, startMs: Long, sink: AppleAudioSink): Boolean
     fun surface(preview: Boolean): UIView
-    fun thumbnail(path: String): UIView
+    fun thumbnail(path: String, midpointMs: Long): UIView
 }
 
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
@@ -25,6 +26,6 @@ fun MainViewController(model: FrameKeep) = ComposeUIViewController {
 
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 @Composable
-internal actual fun VideoThumbnail(platform: VideoPlatform, path: String, modifier: Modifier) {
-    UIKitView(factory = { (platform as AppleVideoPlatform).thumbnail(path) }, modifier = modifier)
+internal actual fun VideoThumbnail(platform: VideoPlatform, path: String, midpointMs: Long, modifier: Modifier) {
+    UIKitView(factory = { (platform as AppleVideoPlatform).thumbnail(path, midpointMs) }, modifier = modifier)
 }
