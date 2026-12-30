@@ -103,6 +103,43 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         return Int64(asset.duration.seconds * 1000)
     }
 
+    func readAudio(path: String, startMs: Int64, sink: AppleAudioSink) -> Bool {
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        guard let track = asset.tracks(withMediaType: .audio).first else { return true }
+        guard let reader = try? AVAssetReader(asset: asset) else { return false }
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false
+        ])
+        guard reader.canAdd(output) else { return false }
+        reader.add(output)
+        if startMs > 0 {
+            reader.timeRange = CMTimeRange(start: time(startMs), end: asset.duration)
+        }
+        guard reader.startReading() else { return false }
+        while !sink.cancelled, let sample = output.copyNextSampleBuffer() {
+            guard let block = CMSampleBufferGetDataBuffer(sample),
+                  let format = CMSampleBufferGetFormatDescription(sample),
+                  let description = CMAudioFormatDescriptionGetStreamBasicDescription(format) else {
+                return false
+            }
+            let size = CMBlockBufferGetDataLength(block)
+            guard let data = NSMutableData(length: size),
+                  CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: size,
+                                            destination: data.mutableBytes) == noErr else { return false }
+            let timestamp = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+            guard timestamp.isFinite else { return false }
+            sink.append(data: data as Data, timeMs: Int64(timestamp * 1000),
+                        sampleRate: Int32(description.pointee.mSampleRate),
+                        channels: Int32(description.pointee.mChannelsPerFrame))
+        }
+        if sink.cancelled { reader.cancelReading(); return true }
+        return reader.status == .completed
+    }
+
     func surface(preview: Bool) -> UIView {
         VideoView(player: preview ? previewPlayer : player)
     }

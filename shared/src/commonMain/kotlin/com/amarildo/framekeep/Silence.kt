@@ -3,6 +3,10 @@ package com.amarildo.framekeep
 import kotlin.math.abs
 import kotlin.math.sqrt
 
+internal expect fun scanAudio(
+    platform: VideoPlatform, path: String, startMs: Long, scanner: SilenceScanner, running: () -> Boolean,
+)
+
 internal data class Silence(val startMs: Long, val endMs: Long)
 
 internal data class SilenceIndex(
@@ -28,7 +32,7 @@ internal data class SilenceIndex(
 }
 
 /** Streaming signed, little-endian PCM. Checkpoints include the start of an unfinished pause. */
-class SilenceScanner internal constructor(
+internal class SilenceScanner(
     private val durationMs: Long,
     initial: SilenceIndex,
     private val checkpoint: (SilenceIndex) -> Unit,

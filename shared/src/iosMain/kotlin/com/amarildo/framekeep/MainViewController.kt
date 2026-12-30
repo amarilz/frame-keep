@@ -8,6 +8,7 @@ import platform.Foundation.NSBundle
 import platform.UIKit.UIView
 
 interface AppleVideoPlatform : VideoPlatform {
+    fun readAudio(path: String, startMs: Long, sink: AppleAudioSink): Boolean
     fun surface(preview: Boolean): UIView
     fun thumbnail(path: String, midpointMs: Long): UIView
 }
