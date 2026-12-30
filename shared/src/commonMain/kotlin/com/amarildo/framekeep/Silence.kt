@@ -13,6 +13,8 @@ internal data class SilenceIndex(
     val quietStartMs: Long? = null,
     val ranges: List<Silence> = emptyList(),
 ) {
+    val pauseSeconds: Long get() = (ranges.sumOf { it.endMs - it.startMs } + 500) / 1000
+
     fun skipTarget(positionMs: Long): Long? {
         val index = ranges.binarySearch { range ->
             when {

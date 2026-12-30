@@ -9,6 +9,13 @@ import okio.FileSystem
 
 class SilenceTest {
     @Test
+    fun pauseSecondsRoundsTheCombinedDurationOfAllIntervals() {
+        val index = SilenceIndex(ranges = listOf(Silence(150, 1450), Silence(3000, 4300)))
+        assertEquals(3L, index.pauseSeconds)
+        assertEquals(0L, SilenceIndex().pauseSeconds)
+    }
+
+    @Test
     fun reportsProgressBetweenCheckpointsAndReservesCompletionForTheSavedIndex() {
         val updates = mutableListOf<Int>()
         val scanner = SilenceScanner(3200, SilenceIndex(1600), ::isSpeech, updates::add) {

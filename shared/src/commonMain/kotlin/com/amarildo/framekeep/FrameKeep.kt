@@ -263,6 +263,12 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         else -> null
     }
 
+    internal fun pauseSummary(video: Video): String? {
+        val index = analysis.index(video) ?: return null
+        val suffix = if (index.throughMs < video.durationMs) " so far" else ""
+        return "${index.pauseSeconds} s of pauses$suffix"
+    }
+
     internal fun remainingTime(video: Video, position: Long): String {
         if (!skipSilence) return clock(speed.remainingTimeMs(video.durationMs, position))
         val remaining = analysis.index(video)?.remainingMs(video.durationMs, position) ?: video.durationMs - position

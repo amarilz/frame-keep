@@ -189,6 +189,10 @@ private fun SpeedControls(model: FrameKeep, video: Video) {
         onValueChange = model::setSkipSilence), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Skip pauses")
+            model.pauseSummary(video)?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             model.analysisStatus(video)?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
