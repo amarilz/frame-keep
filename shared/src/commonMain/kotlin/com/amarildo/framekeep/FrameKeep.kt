@@ -54,6 +54,8 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     internal val queue = DeliveryQueue((root / "outbox").toString(), vault, factory)
     internal var videos by mutableStateOf(library.videos)
         private set
+    internal var importRevision by mutableIntStateOf(0)
+        private set
     internal var speed by mutableStateOf(library.speed)
         private set
     internal var active by mutableStateOf<Video?>(null)
@@ -131,6 +133,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
                 }
                 library.commitImport(video)
                 videos = library.videos
+                if (existing.none { it.id == video.id }) importRevision++
                 analysis.schedule()
                 success = true
             } catch (_: Exception) {
@@ -176,7 +179,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         saved = point
         positionMs = point.positionMs
         playing = true
-        library.updatePosition(video.id, point)
+        library.updatePosition(video.id, point, moveToTop = true)
         videos = library.videos
         platform.open(videoPath(video), video.name, positionMs, speed.rate)
     }
