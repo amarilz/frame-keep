@@ -27,7 +27,7 @@ run_xcode build-for-testing > "$logs/build.log" 2>&1 || { tail -n 40 "$logs/buil
 xcrun simctl install "$device" build/ios-integration/derived/Build/Products/Debug-iphonesimulator/FrameKeep.app
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 mkdir -p "$data/Library/Application Support"
-cp test-fixtures/fixture.mp4 "$data/Library/Application Support/"
+cp test-fixtures/*.mp4 "$data/Library/Application Support/"
 run_xcode test-without-building > "$logs/test.log" 2>&1 || { tail -n 50 "$logs/test.log"; exit 1; }
 grep -E 'Test Case|TEST SUCCEEDED' "$logs/test.log"
 python3 tests/smtp/run.py --platform ios --skip-build

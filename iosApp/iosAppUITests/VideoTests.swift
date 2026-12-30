@@ -9,6 +9,28 @@ final class VideoTests: XCTestCase {
         button.tap()
     }
 
+    func testSkipSilence() {
+        continueAfterFailure = false
+        app.launchEnvironment["FRAME_KEEP_TEST_DIRECTORY"] = UUID().uuidString
+        app.launchEnvironment["FRAME_KEEP_TEST_VIDEO"] = "silence.mp4"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["silence.mp4"].waitForExistence(timeout: 15))
+        app.staticTexts["silence.mp4"].tap()
+        tap("Pause")
+        tap("Back 15 seconds")
+        tap("1.0×")
+        let toggle = app.descendants(matching: .any)["Skip silence"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
+        toggle.tap()
+        XCTAssertTrue(app.staticTexts["00:04 left"].waitForExistence(timeout: 5), app.debugDescription)
+        tap("Play")
+        XCTAssertTrue(app.staticTexts["00:09"].waitForExistence(timeout: 5), app.debugDescription)
+        tap("Pause")
+        toggle.tap()
+        tap("Back 15 seconds")
+        XCTAssertTrue(app.staticTexts["00:12 left"].waitForExistence(timeout: 5), app.debugDescription)
+    }
+
     func testImportPlaybackAndClipReview() {
         continueAfterFailure = false
         app.launchEnvironment["FRAME_KEEP_TEST_DIRECTORY"] = UUID().uuidString
