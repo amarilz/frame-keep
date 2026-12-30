@@ -7,8 +7,8 @@ Frame Keep is a Kotlin Multiplatform video player for Android and iOS. It keeps 
 - Use **Import video** to choose a movie in Files, including Google Drive when its file provider is available. You can also share a video from another app. On iOS, open Frame Keep after the share extension finishes.
 - Frame Keep copies the video into private storage and identifies duplicates by content. Importing adds a video to the library without starting it or interrupting playback. Sharing identical bytes under another name keeps the existing copy.
 - Use **−** and **+** to adjust speed from 1× to 3× in 0.1× steps. The setting applies to every video. The player requests pitch preservation and supports background audio, lock-screen controls and 15-second jumps.
-- Open the speed controls to toggle **Skip silence**. It starts off and applies to all videos. Frame Keep analyzes the local audio of existing and newly imported videos one at a time, prioritizing the current video. The analysis runs while the app is in use, resumes from saved checkpoints and is reused when the switch changes.
-- Quiet stretches of at least 1.5 seconds are skipped with 150 ms left at each edge. The detector uses signal level and waveform periodicity to protect faint voiced sounds. Very quiet speech or background sounds can still be misclassified. The remaining time excludes detected pauses and shows **≈** while analysis is incomplete. Seeking, clip boundaries and exports use the original timeline.
+- Open the speed controls to toggle **Skip pauses**. It starts off and applies to all videos. Frame Keep analyzes the local audio of existing and newly imported videos one at a time, prioritizing the current video. The analysis runs while the app is in use, resumes from saved checkpoints and is reused when the switch changes.
+- Frame Keep skips stretches of at least 1.5 seconds without detected speech, even when background noise is audible. It leaves 150 ms at each edge. The bundled [Silero VAD](https://github.com/snakers4/silero-vad) model runs on the device. It can miss faint speech or mistake other sounds for voices. Version 1 silence indexes are rebuilt once with the speech detector. The remaining time excludes detected pauses and shows **≈** while analysis is incomplete. Seeking, clip boundaries and exports use the original timeline.
 - The same player stays at the bottom of the library and video views. **Library** keeps the audio playing while you browse. Tap the title or thumbnail to switch between the list and the video. Drag the progress bar to seek, jump 15 seconds, pause, resume or tap the speed to adjust it. Tap **×** to stop and save your position. A completed video appears in gray. Playing it again starts it from the beginning. Long-press a library row to mark a video as watched, reset it to unwatched or delete it. Deleting a video also removes its saved position.
 
 ## Sending a clip
@@ -20,6 +20,10 @@ Frame Keep is a Kotlin Multiplatform video player for Android and iOS. It keeps 
 5. The app uses an 18 MB attachment limit to allow for email encoding overhead. For larger clips, choose **Compress** or **Adjust selection**. Check the actual size again and confirm with **Send email**.
 
 The subject includes the video name and original time range, for example `[Frame Keep] Lecture.mp4 · 04:30–05:30`. Long names are shortened to fit the outbox filename. The outbox holds an independent copy until the server accepts it or you remove it. The dot on the envelope indicates a pending upload or a delivery problem. It disappears when the last clip is accepted. A failed delivery pauses the queue. Open **Outbox** to see the failure and retry. A missing final SMTP reply can cause a duplicate if the server already accepted the message.
+
+## Speech detection
+
+The bundled [16 kHz Silero weights](shared/src/commonMain/composeResources/files/silero-16k.bin) use the [MIT license](shared/src/commonMain/composeResources/files/silero-license.txt). They come from the 16 kHz branch of `silero_vad.onnx` with SHA-256 `f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31`. The file contains the initializers in graph order as little-endian floats, with the encoder convolutions transposed from filter, channel, tap to filter, tap, channel.
 
 ## Project structure
 

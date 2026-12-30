@@ -1,7 +1,6 @@
 package com.amarildo.framekeep
 
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 internal expect fun scanAudio(
     platform: VideoPlatform, path: String, startMs: Long, scanner: SilenceScanner, running: () -> Boolean,
@@ -35,6 +34,7 @@ internal data class SilenceIndex(
 internal class SilenceScanner(
     private val durationMs: Long,
     initial: SilenceIndex,
+    private val hasSpeech: (FloatArray) -> Boolean,
     private val checkpoint: (SilenceIndex) -> Unit,
 ) {
     private val ranges = initial.ranges.toMutableList()
@@ -44,7 +44,10 @@ internal class SilenceScanner(
     private var frameStart = through
     private var frameSize = 0
     private var rate = 0
-    private var samples = IntArray(0)
+    private val samples = FloatArray(512)
+    private var phase = 0
+    private var sum = 0
+    private var countInBin = 0
     private var hasAudio = false
 
     fun append(pcm: ByteArray, timeMs: Long, sampleRate: Int, channels: Int) {
@@ -53,62 +56,48 @@ internal class SilenceScanner(
         require(pcm.size % stride == 0)
         if (rate != sampleRate) {
             rate = sampleRate
-            samples = IntArray(rate / 50)
+            phase = 0
+            sum = 0
+            countInBin = 0
             frameSize = 0
         }
         val count = pcm.size / stride
         val first = ((through - timeMs).coerceAtLeast(0) * rate / 1000).coerceAtMost(count.toLong()).toInt()
         if (first == count) return
         hasAudio = true
-        if (timeMs > through + 40) {
+        if (timeMs > through + 65) {
             frameSize = 0
             record(through, minOf(timeMs, durationMs), true)
         }
         for (i in first until count) {
-            if (frameSize == 0) frameStart = maxOf(through, timeMs + i * 1000L / rate)
+            if (frameSize == 0 && countInBin == 0) frameStart = maxOf(through, timeMs + i * 1000L / rate)
             var loudest = 0
             for (channel in 0 until channels) {
                 val offset = i * stride + channel * 2
                 val sample = (pcm[offset].toInt() and 255) or (pcm[offset + 1].toInt() shl 8)
                 if (abs(sample) > abs(loudest)) loudest = sample
             }
-            samples[frameSize++] = loudest
-            if (frameSize == samples.size) {
-                val end = minOf(durationMs, frameStart + 20)
-                record(frameStart, end, isQuiet())
-                frameSize = 0
-                if (through - lastSave >= 10_000) {
-                    checkpoint(snapshot())
-                    lastSave = through
+            // Average source samples into 16 kHz bins without accumulating timestamp drift.
+            sum += loudest
+            countInBin++
+            phase += 16000
+            if (phase < rate) continue
+            while (phase >= rate) {
+                phase -= rate
+                samples[frameSize++] = sum / (countInBin * 32768f)
+                if (frameSize == samples.size) {
+                    record(frameStart, minOf(durationMs, frameStart + 32), !hasSpeech(samples))
+                    frameSize = 0
+                    if (through - lastSave >= 10_000) {
+                        checkpoint(snapshot())
+                        lastSave = through
+                    }
+                    if (through >= durationMs) return
                 }
-                if (through >= durationMs) return
             }
+            sum = 0
+            countInBin = 0
         }
-    }
-
-    private fun isQuiet(): Boolean {
-        var energy = 0.0
-        for (sample in samples) {
-            if (abs(sample) >= 650) return false
-            energy += sample.toDouble() * sample
-        }
-        val rms = sqrt(energy / samples.size)
-        if (rms >= 130) return false
-        if (rms < 4) return true
-        // Preserve faint voiced sounds with a repeating waveform in the speech pitch range.
-        val step = maxOf(1, rate / 8000)
-        for (lag in rate / 400..rate / 85 step step) {
-            var product = 0.0
-            var power = 0.0
-            for (i in lag until samples.size step step) {
-                val a = samples[i].toDouble()
-                val b = samples[i - lag].toDouble()
-                product += a * b
-                power += a * a + b * b
-            }
-            if (product * 2 > 0.65 * power) return false
-        }
-        return true
     }
 
     private fun record(start: Long, end: Long, quiet: Boolean) {
@@ -131,10 +120,10 @@ internal class SilenceScanner(
 
     internal fun finish(): SilenceIndex {
         if (frameSize > 0) {
-            samples.fill(0, frameSize)
-            record(frameStart, minOf(durationMs, frameStart + frameSize * 1000L / rate), isQuiet())
+            samples.fill(0f, frameSize)
+            record(frameStart, minOf(durationMs, frameStart + frameSize * 1000L / 16000), !hasSpeech(samples))
         }
-        if (!hasAudio && through == 0L || durationMs - through > 40) {
+        if ((!hasAudio && through == 0L) || durationMs - through > 40) {
             record(through, durationMs, true)
         }
         finishPause(through)

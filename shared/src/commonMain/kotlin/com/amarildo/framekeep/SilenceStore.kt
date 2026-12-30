@@ -5,6 +5,7 @@ import okio.FileSystem
 import okio.Path
 
 internal class SilenceStore(private val directory: Path) {
+    private val version = 2
     private val fs = FileSystem.SYSTEM
     private fun path(video: Video) = directory / "${video.id}.silence.json"
     private fun temp(video: Video) = directory / "${video.id}.silence.tmp"
@@ -14,7 +15,7 @@ internal class SilenceStore(private val directory: Path) {
         if (!fs.exists(file)) return SilenceIndex()
         return try {
             val root = Json.parseToJsonElement(fs.read(file) { readUtf8() }).jsonObject
-            require(root.getValue("version").jsonPrimitive.int == 1)
+            require(root.getValue("version").jsonPrimitive.int == version)
             val through = root.getValue("through").jsonPrimitive.long
             require(through in 0..video.durationMs)
             val quiet = root["quietStart"]?.jsonPrimitive?.long
@@ -36,7 +37,7 @@ internal class SilenceStore(private val directory: Path) {
 
     fun save(video: Video, index: SilenceIndex) {
         val root = buildJsonObject {
-            put("version", 1)
+            put("version", version)
             put("through", index.throughMs)
             index.quietStartMs?.let { put("quietStart", it) }
             putJsonArray("ranges") {

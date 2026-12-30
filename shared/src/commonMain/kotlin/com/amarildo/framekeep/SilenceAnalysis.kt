@@ -2,6 +2,7 @@ package com.amarildo.framekeep
 
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.*
+import framekeep.shared.generated.resources.Res
 
 /** One decoder at a time. All queue changes and sidecar commits run on the main dispatcher. */
 internal class SilenceAnalysis(
@@ -12,6 +13,7 @@ internal class SilenceAnalysis(
 ) {
     private val indexes = mutableStateMapOf<String, SilenceIndex>()
     private val failed = mutableStateMapOf<String, Boolean>()
+    private var weights: FloatArray? = null
     private var preferred: Video? = null
     private var foreground = false
     private var current: Video? = null
@@ -54,7 +56,11 @@ internal class SilenceAnalysis(
                 indexes[video.id] = initial
                 if (initial.throughMs == video.durationMs) return@launch
                 val result = withContext(Dispatchers.IO) {
-                    val scanner = SilenceScanner(video.durationMs, initial) { partial ->
+                    val parameters = weights ?: SpeechDetector.weights(Res.readBytes("files/silero-16k.bin"))
+                        .also { weights = it }
+                    val detector = SpeechDetector(parameters)
+                    val scanner = SilenceScanner(video.durationMs, initial,
+                        hasSpeech = { detector.probability(it) >= 0.35f }) { partial ->
                         scope.launch {
                             if (task.isActive) commit(video, partial)
                         }
