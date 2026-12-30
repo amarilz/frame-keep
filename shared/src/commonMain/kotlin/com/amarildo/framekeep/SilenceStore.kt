@@ -5,7 +5,7 @@ import okio.FileSystem
 import okio.Path
 
 internal class SilenceStore(private val directory: Path) {
-    private val version = 2
+    private val version = 3
     private val fs = FileSystem.SYSTEM
     private fun path(video: Video) = directory / "${video.id}.silence.json"
     private fun temp(video: Video) = directory / "${video.id}.silence.tmp"

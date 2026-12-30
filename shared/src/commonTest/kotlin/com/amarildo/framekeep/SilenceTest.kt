@@ -67,8 +67,8 @@ class SilenceTest {
         scanner.append(pcm(1024) { (30 * sin(it * 0.15)).toInt() }, 0, 8000, 1)
         scanner.append(pcm(2016) { noise.nextInt(-12, 13) }, 1024, 8000, 1)
         scanner.append(pcm(960) { 900 }, 3040, 8000, 1)
-        scanner.append(pcm(1000) { 0 }, 4000, 8000, 1)
-        scanner.append(pcm(1000) { 900 }, 5000, 8000, 1)
+        scanner.append(pcm(992) { 0 }, 4000, 8000, 1)
+        scanner.append(pcm(1008) { 900 }, 4992, 8000, 1)
         val index = scanner.finish()
         assertEquals(listOf(Silence(1174, 2890)), index.ranges)
         assertNull(index.skipTarget(1173))
@@ -76,6 +76,13 @@ class SilenceTest {
         assertNull(index.skipTarget(2890))
         assertEquals(3110L, index.remainingMs(6000, 1700))
         assertEquals(3000L, PlaybackSpeed(20).remainingTimeMs(index.remainingMs(6000, 0), 0))
+    }
+
+    @Test
+    fun skipsOneSecondPauseWithBothMargins() {
+        val scanner = SilenceScanner(1000, SilenceIndex(), ::isSpeech) {}
+        scanner.append(pcm(1000) { 0 }, 0, 8000, 1)
+        assertEquals(listOf(Silence(150, 850)), scanner.finish().ranges)
     }
 
     @Test
@@ -103,8 +110,10 @@ class SilenceTest {
             assertEquals(finished, store.load(video))
             assertEquals(2500L, VideoLibrary(directory).videos.single().resume.positionMs)
             val legacy = directory / "${video.id}.silence.json"
-            FileSystem.SYSTEM.write(legacy) { writeUtf8("""{"version":1,"through":15000,"ranges":[]}""") }
-            assertEquals(SilenceIndex(), store.load(video))
+            for (version in 1..2) {
+                FileSystem.SYSTEM.write(legacy) { writeUtf8("""{"version":$version,"through":15000,"ranges":[]}""") }
+                assertEquals(SilenceIndex(), store.load(video))
+            }
             store.delete(video)
             assertEquals(SilenceIndex(), store.load(video))
         } finally {

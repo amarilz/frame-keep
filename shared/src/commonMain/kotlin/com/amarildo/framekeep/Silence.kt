@@ -121,7 +121,7 @@ internal class SilenceScanner(
 
     private fun finishPause(end: Long) {
         val start = quietStart ?: return
-        if (end - start >= 1500) ranges.add(Silence(start + 150, end - 150))
+        if (end - start >= 1000) ranges.add(Silence(start + 150, end - 150))
         quietStart = null
     }
 
