@@ -141,11 +141,13 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(video.name, color = color)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically) {
                         Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.weight(1f))
-                        AnalysisIndicator(model, video)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AnalysisIndicator(model, video)
+                        }
                     }
                     LinearProgressIndicator({ video.resume.positionMs.toFloat() / video.durationMs },
                         Modifier.fillMaxWidth().height(2.dp), color = if (completed) color else MaterialTheme.colorScheme.primary)
@@ -189,6 +191,8 @@ private fun AnalysisIndicator(model: FrameKeep, video: Video) {
     Icon(painterResource(Res.drawable.audio_analysis), status ?: "Audio analyzed", Modifier.size(16.dp), tint)
     if (status == null) {
         Icon(painterResource(Res.drawable.check), null, Modifier.size(15.dp), tint)
+        Text("${model.pauseSeconds(video)} s saved", Modifier.padding(start = 4.dp),
+            style = MaterialTheme.typography.labelSmall, color = tint)
     } else {
         Text(if (model.analysisUnavailable(video)) "!" else "${model.analysisPercent(video)}%",
             Modifier.padding(start = 3.dp), style = MaterialTheme.typography.labelSmall, color = tint)
