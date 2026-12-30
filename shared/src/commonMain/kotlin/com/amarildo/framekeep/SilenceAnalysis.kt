@@ -2,15 +2,16 @@ package com.amarildo.framekeep
 
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.*
 import framekeep.shared.generated.resources.Res
 
 /** One decoder at a time. All queue changes and sidecar commits run on the main dispatcher. */
 internal class SilenceAnalysis(
     private val scope: CoroutineScope,
-    private val platform: VideoPlatform,
     private val library: VideoLibrary,
     private val store: SilenceStore,
+    private val decode: (String, Long, SilenceScanner, () -> Boolean) -> Unit,
 ) {
     private val indexes = mutableStateMapOf<String, SilenceIndex>()
     private val failed = mutableStateMapOf<String, Boolean>()
@@ -20,8 +21,23 @@ internal class SilenceAnalysis(
     private var current: Video? = null
     private val livePercent = mutableIntStateOf(0)
     private var worker: Job? = null
+    private val restoring = mutableStateOf(true)
+
+    init {
+        val savedVideos = library.videos
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { savedVideos.associate { it.id to store.load(it) } }
+            // A video may have been deleted while its index was being read.
+            for (video in library.videos) {
+                saved[video.id]?.let { indexes[video.id] = it }
+            }
+            restoring.value = false
+            schedule()
+        }
+    }
 
     fun index(video: Video): SilenceIndex? = indexes[video.id]
+    fun loading(video: Video) = restoring.value && index(video) == null
     fun unavailable(video: Video) = failed[video.id] == true
     fun percent(video: Video): Int {
         val saved = analysisPercent(index(video)?.throughMs ?: 0, video.durationMs)
@@ -52,7 +68,7 @@ internal class SilenceAnalysis(
         !unavailable(video) && index(video)?.throughMs != video.durationMs
 
     fun schedule() {
-        if (!foreground || worker != null || !scope.isActive) return
+        if (restoring.value || !foreground || worker != null || !scope.isActive) return
         val video = preferred?.takeIf(::needsAnalysis) ?: library.videos.firstOrNull(::needsAnalysis) ?: return
         current = video
         livePercent.intValue = 0
@@ -76,7 +92,7 @@ internal class SilenceAnalysis(
                             if (task.isActive) commit(video, partial)
                         }
                     }
-                    scanAudio(platform, library.path(video).toString(), initial.throughMs, scanner) { task.isActive }
+                    decode(library.path(video).toString(), initial.throughMs, scanner) { task.isActive }
                     task.ensureActive()
                     scanner.finish()
                 }

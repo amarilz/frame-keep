@@ -194,7 +194,7 @@ private fun AnalysisIndicator(model: FrameKeep, video: Video) {
         Text("${model.pauseSeconds(video)} s saved", Modifier.padding(start = 4.dp),
             style = MaterialTheme.typography.labelSmall, color = tint)
     } else {
-        Text(if (model.analysisUnavailable(video)) "!" else "${model.analysisPercent(video)}%",
+        Text(if (model.analysisUnavailable(video)) "!" else model.analysisProgress(video),
             Modifier.padding(start = 3.dp), style = MaterialTheme.typography.labelSmall, color = tint)
     }
 }

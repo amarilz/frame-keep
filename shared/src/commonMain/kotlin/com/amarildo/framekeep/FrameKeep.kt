@@ -45,7 +45,9 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     private val fs = FileSystem.SYSTEM
     private val library = VideoLibrary(root / "videos")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val analysis = SilenceAnalysis(scope, platform, library, SilenceStore(root / "videos"))
+    private val analysis = SilenceAnalysis(scope, library, SilenceStore(root / "videos")) { path, start, scanner, running ->
+        scanAudio(platform, path, start, scanner, running)
+    }
     internal var skipSilence by mutableStateOf(library.skipSilence)
         private set
     private val draft = root / "draft.mp4"
@@ -258,11 +260,13 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     }
 
     internal fun analysisUnavailable(video: Video) = analysis.unavailable(video)
-    internal fun analysisPercent(video: Video) = analysis.percent(video)
+    internal fun analysisProgress(video: Video) =
+        if (analysis.loading(video)) "…" else "${analysis.percent(video)}%"
     internal fun pauseSeconds(video: Video) = analysis.index(video)?.pauseSeconds ?: 0L
 
     internal fun analysisStatus(video: Video): String? = when {
         analysis.unavailable(video) -> "Audio analysis unavailable"
+        analysis.loading(video) -> "Loading audio analysis…"
         analysis.index(video)?.throughMs != video.durationMs -> "Analyzing audio… ${analysis.percent(video)}%"
         else -> null
     }

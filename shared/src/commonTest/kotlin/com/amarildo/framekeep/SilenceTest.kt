@@ -6,8 +6,33 @@ import kotlin.random.Random
 import kotlin.test.*
 import okio.Buffer
 import okio.FileSystem
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.coroutineScope
 
 class SilenceTest {
+    @Test
+    fun reopeningRestoresAllSavedIndexesBeforePlaybackOrDecoding() = runBlocking {
+        val directory = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "restore-${Random.nextLong()}"
+        try {
+            val library = VideoLibrary(directory)
+            val store = SilenceStore(directory)
+            val first = library.importVideo("a.mp4", Buffer().writeUtf8("a")) { 10000 }
+            val second = library.importVideo("b.mp4", Buffer().writeUtf8("b")) { 20000 }
+            store.save(first, SilenceIndex(10000, ranges = listOf(Silence(1000, 4000))))
+            store.save(second, SilenceIndex(10000))
+            val analysis = coroutineScope {
+                SilenceAnalysis(this, VideoLibrary(directory), store) { _, _, _, _ ->
+                    error("Restoring the library must not decode video")
+                }
+            }
+            assertEquals(3L, analysis.index(first)?.pauseSeconds)
+            assertEquals(first.durationMs, analysis.index(first)?.throughMs)
+            assertEquals(50, analysis.percent(second))
+        } finally {
+            FileSystem.SYSTEM.deleteRecursively(directory)
+        }
+    }
+
     @Test
     fun pauseSecondsRoundsTheCombinedDurationOfAllIntervals() {
         val index = SilenceIndex(ranges = listOf(Silence(150, 1450), Silence(3000, 4300)))
