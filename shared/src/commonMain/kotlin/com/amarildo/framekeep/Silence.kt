@@ -35,8 +35,10 @@ internal class SilenceScanner(
     private val durationMs: Long,
     initial: SilenceIndex,
     private val hasSpeech: (FloatArray) -> Boolean,
+    private val progress: (Int) -> Unit = {},
     private val checkpoint: (SilenceIndex) -> Unit,
 ) {
+    private var percent = analysisPercent(initial.throughMs, durationMs)
     private val ranges = initial.ranges.toMutableList()
     private var through = initial.throughMs
     private var quietStart = initial.quietStartMs
@@ -108,6 +110,11 @@ internal class SilenceScanner(
             finishPause(start)
         }
         through = end
+        val next = analysisPercent(through, durationMs)
+        if (next != percent) {
+            percent = next
+            progress(percent)
+        }
     }
 
     private fun finishPause(end: Long) {
@@ -131,3 +138,6 @@ internal class SilenceScanner(
         return snapshot()
     }
 }
+
+internal fun analysisPercent(throughMs: Long, durationMs: Long): Int =
+    (throughMs * 100 / durationMs).toInt().coerceIn(0, 99)
