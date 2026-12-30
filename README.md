@@ -7,6 +7,8 @@ Frame Keep is a Kotlin Multiplatform video player for Android and iOS. It keeps 
 - Use **Import video** to choose a movie in Files, including Google Drive when its file provider is available. You can also share a video from another app. On iOS, open Frame Keep after the share extension finishes.
 - Frame Keep copies the video into private storage and identifies duplicates by content. Importing adds a video to the library without starting it or interrupting playback. Sharing identical bytes under another name keeps the existing copy.
 - Use **−** and **+** to adjust speed from 1× to 3× in 0.1× steps. The setting applies to every video. The player requests pitch preservation and supports background audio, lock-screen controls and 15-second jumps.
+- Open the speed controls to toggle **Skip silence**. It starts off and applies to all videos. Frame Keep analyzes the local audio of existing and newly imported videos one at a time, prioritizing the current video. The analysis runs while the app is in use, resumes from saved checkpoints and is reused when the switch changes.
+- Quiet stretches of at least 1.5 seconds are skipped with 150 ms left at each edge. The detector uses signal level and waveform periodicity to protect faint voiced sounds. Very quiet speech or background sounds can still be misclassified. The remaining time excludes detected pauses and shows **≈** while analysis is incomplete. Seeking, clip boundaries and exports use the original timeline.
 - The same player stays at the bottom of the library and video views. **Library** keeps the audio playing while you browse. Tap the title or thumbnail to switch between the list and the video. Drag the progress bar to seek, jump 15 seconds, pause, resume or tap the speed to adjust it. Tap **×** to stop and save your position. A completed video appears in gray. Playing it again starts it from the beginning. Long-press a library row to mark a video as watched, reset it to unwatched or delete it. Deleting a video also removes its saved position.
 
 ## Sending a clip
@@ -52,6 +54,6 @@ androidApp/run-integration-tests.sh
 ./gradlew :iosIntegrationTest
 ```
 
-The video tests import a synthetic fixture, change speed, drag a selection, export a clip and return to the saved video. Android checks the output duration and both tracks. iOS checks the saved speed after relaunch. The SMTP tests use a loopback server and synthetic credentials to check both TLS modes, message contents, byte-for-byte attachment integrity and retry behavior. They do not send to a personal mailbox.
+The video tests verify silence skipping with a 12-second fixture containing low-volume synthetic speech and background noise. They also import a synthetic fixture, change speed, drag a selection, export a clip and return to the saved video. Android checks the output duration and both tracks. iOS checks the saved speed after relaunch. The SMTP tests use a loopback server and synthetic credentials to check both TLS modes, message contents, byte-for-byte attachment integrity and retry behavior. They do not send to a personal mailbox.
 
 Android reports are under `androidApp/build/reports/androidTests/connected/integration/`. The iOS runner prints the log directory under `build/ios-integration/`.

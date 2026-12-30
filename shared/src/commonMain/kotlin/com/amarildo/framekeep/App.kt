@@ -3,6 +3,8 @@ package com.amarildo.framekeep
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -173,7 +175,7 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
 }
 
 @Composable
-private fun SpeedControls(model: FrameKeep) {
+private fun SpeedControls(model: FrameKeep, video: Video) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         IconButton({ model.changeSpeed(false) }, enabled = model.speed.tenths > 10) {
             Icon(painterResource(Res.drawable.remove), "Decrease speed")
@@ -182,6 +184,17 @@ private fun SpeedControls(model: FrameKeep) {
         IconButton({ model.changeSpeed(true) }, enabled = model.speed.tenths < 30) {
             Icon(painterResource(Res.drawable.add), "Increase speed")
         }
+    }
+    Row(Modifier.fillMaxWidth().toggleable(model.skipSilence, role = Role.Switch,
+        onValueChange = model::setSkipSilence), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Skip silence")
+            model.analysisStatus(video)?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Switch(checked = model.skipSilence, onCheckedChange = null)
     }
 }
 
@@ -201,8 +214,7 @@ private fun PlaybackControls(model: FrameKeep, video: Video) {
                         Modifier.size(48.dp, 36.dp).clip(RoundedCornerShape(6.dp)))
                     Text(video.name, Modifier.weight(1f).padding(horizontal = 8.dp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val remaining = model.speed.remainingTimeMs(video.durationMs, position)
-                    Text("${clock(remaining)} left", color = MaterialTheme.colorScheme.primary,
+                    Text("${model.remainingTime(video, position)} left", color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(model::closeVideo) {
@@ -230,7 +242,7 @@ private fun PlaybackControls(model: FrameKeep, video: Video) {
                     Text("${model.speed.rate}×")
                 }
             }
-            if (showSpeed) SpeedControls(model)
+            if (showSpeed) SpeedControls(model, video)
         }
     }
 }
