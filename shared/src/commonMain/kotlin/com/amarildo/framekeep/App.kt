@@ -140,9 +140,15 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
                     Modifier.size(76.dp, 52.dp).clip(RoundedCornerShape(8.dp)))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(video.name, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(video.name, color = color)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AnalysisIndicator(model, video)
+                        }
+                    }
                     LinearProgressIndicator({ video.resume.positionMs.toFloat() / video.durationMs },
                         Modifier.fillMaxWidth().height(2.dp), color = if (completed) color else MaterialTheme.colorScheme.primary)
                 }
@@ -175,6 +181,25 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
 }
 
 @Composable
+private fun AnalysisIndicator(model: FrameKeep, video: Video) {
+    val status = model.analysisStatus(video)
+    val tint = when {
+        status == null -> MaterialTheme.colorScheme.primary
+        model.analysisUnavailable(video) -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Icon(painterResource(Res.drawable.audio_analysis), status ?: "Audio analyzed", Modifier.size(16.dp), tint)
+    if (status == null) {
+        Icon(painterResource(Res.drawable.check), null, Modifier.size(15.dp), tint)
+        Text("${model.pauseSeconds(video)} s saved", Modifier.padding(start = 4.dp),
+            style = MaterialTheme.typography.labelSmall, color = tint)
+    } else {
+        Text(if (model.analysisUnavailable(video)) "!" else "${model.analysisPercent(video)}%",
+            Modifier.padding(start = 3.dp), style = MaterialTheme.typography.labelSmall, color = tint)
+    }
+}
+
+@Composable
 private fun SpeedControls(model: FrameKeep, video: Video) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         IconButton({ model.changeSpeed(false) }, enabled = model.speed.tenths > 10) {
@@ -189,6 +214,10 @@ private fun SpeedControls(model: FrameKeep, video: Video) {
         onValueChange = model::setSkipSilence), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Skip pauses")
+            model.pauseSummary(video)?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             model.analysisStatus(video)?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

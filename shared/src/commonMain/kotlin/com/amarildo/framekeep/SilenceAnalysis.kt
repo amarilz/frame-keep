@@ -1,6 +1,7 @@
 package com.amarildo.framekeep
 
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.*
 import framekeep.shared.generated.resources.Res
 
@@ -17,10 +18,15 @@ internal class SilenceAnalysis(
     private var preferred: Video? = null
     private var foreground = false
     private var current: Video? = null
+    private val livePercent = mutableIntStateOf(0)
     private var worker: Job? = null
 
     fun index(video: Video): SilenceIndex? = indexes[video.id]
     fun unavailable(video: Video) = failed[video.id] == true
+    fun percent(video: Video): Int {
+        val saved = analysisPercent(index(video)?.throughMs ?: 0, video.durationMs)
+        return if (current?.id == video.id) maxOf(saved, livePercent.intValue) else saved
+    }
 
     fun setForeground(value: Boolean) {
         foreground = value
@@ -49,6 +55,7 @@ internal class SilenceAnalysis(
         if (!foreground || worker != null || !scope.isActive) return
         val video = preferred?.takeIf(::needsAnalysis) ?: library.videos.firstOrNull(::needsAnalysis) ?: return
         current = video
+        livePercent.intValue = 0
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val task = coroutineContext.job
             try {
@@ -60,7 +67,11 @@ internal class SilenceAnalysis(
                         .also { weights = it }
                     val detector = SpeechDetector(parameters)
                     val scanner = SilenceScanner(video.durationMs, initial,
-                        hasSpeech = { detector.probability(it) >= 0.35f }) { partial ->
+                        hasSpeech = { detector.probability(it) >= 0.35f },
+                        progress = { percent ->
+                            scope.launch { if (task.isActive) livePercent.intValue = percent }
+                        },
+                    ) { partial ->
                         scope.launch {
                             if (task.isActive) commit(video, partial)
                         }

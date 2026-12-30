@@ -257,10 +257,20 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         skipSilence = enabled
     }
 
+    internal fun analysisUnavailable(video: Video) = analysis.unavailable(video)
+    internal fun analysisPercent(video: Video) = analysis.percent(video)
+    internal fun pauseSeconds(video: Video) = analysis.index(video)?.pauseSeconds ?: 0L
+
     internal fun analysisStatus(video: Video): String? = when {
         analysis.unavailable(video) -> "Audio analysis unavailable"
-        analysis.index(video)?.throughMs != video.durationMs -> "Analyzing audio…"
+        analysis.index(video)?.throughMs != video.durationMs -> "Analyzing audio… ${analysis.percent(video)}%"
         else -> null
+    }
+
+    internal fun pauseSummary(video: Video): String? {
+        val index = analysis.index(video) ?: return null
+        val suffix = if (index.throughMs < video.durationMs) " so far" else ""
+        return "${index.pauseSeconds} s of pauses$suffix"
     }
 
     internal fun remainingTime(video: Video, position: Long): String {

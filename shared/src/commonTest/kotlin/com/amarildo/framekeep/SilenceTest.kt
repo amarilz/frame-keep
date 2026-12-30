@@ -8,6 +8,25 @@ import okio.Buffer
 import okio.FileSystem
 
 class SilenceTest {
+    @Test
+    fun pauseSecondsRoundsTheCombinedDurationOfAllIntervals() {
+        val index = SilenceIndex(ranges = listOf(Silence(150, 1450), Silence(3000, 4300)))
+        assertEquals(3L, index.pauseSeconds)
+        assertEquals(0L, SilenceIndex().pauseSeconds)
+    }
+
+    @Test
+    fun reportsProgressBetweenCheckpointsAndReservesCompletionForTheSavedIndex() {
+        val updates = mutableListOf<Int>()
+        val scanner = SilenceScanner(3200, SilenceIndex(1600), ::isSpeech, updates::add) {
+            error("No checkpoint expected before ten seconds")
+        }
+        scanner.append(pcm(1600) { 0 }, 1600, 8000, 1)
+        assertEquals(51, updates.first())
+        assertEquals(99, updates.last())
+        assertEquals(3200L, scanner.finish().throughMs)
+    }
+
     private fun pcm(ms: Int, sample: (Int) -> Int): ByteArray {
         val buffer = Buffer()
         repeat(ms * 8) { buffer.writeShortLe(sample(it)) }
