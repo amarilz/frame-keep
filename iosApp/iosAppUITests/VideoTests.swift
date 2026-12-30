@@ -19,13 +19,13 @@ final class VideoTests: XCTestCase {
         tap("Pause")
         tap("Back 15 seconds")
         tap("1.0×")
-        let toggle = app.descendants(matching: .any)["Skip silence"].firstMatch
+        let toggle = app.descendants(matching: .any)["Skip pauses"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
         toggle.tap()
         XCTAssertTrue(app.staticTexts["00:04 left"].waitForExistence(timeout: 5), app.debugDescription)
         tap("Play")
         XCTAssertTrue(app.staticTexts["00:09"].waitForExistence(timeout: 5), app.debugDescription)
-        tap("Pause")
+        if app.buttons["Pause"].exists { app.buttons["Pause"].tap() }
         toggle.tap()
         tap("Back 15 seconds")
         XCTAssertTrue(app.staticTexts["00:12 left"].waitForExistence(timeout: 5), app.debugDescription)

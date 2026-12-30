@@ -115,12 +115,12 @@ class VideoIntegrationTest {
             } else {
                 click("1.0×")
             }
-            click("Skip silence")
+            click("Skip pauses")
             waitFor("00:04 left")
             click("Play")
             waitFor("00:09")
             click("Pause")
-            click("Skip silence")
+            click("Skip pauses")
             click("Back 15 seconds")
             waitFor("00:12 left")
             click("Stop playback")
