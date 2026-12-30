@@ -257,6 +257,9 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         skipSilence = enabled
     }
 
+    internal fun analysisUnavailable(video: Video) = analysis.unavailable(video)
+    internal fun analysisPercent(video: Video) = analysis.percent(video)
+
     internal fun analysisStatus(video: Video): String? = when {
         analysis.unavailable(video) -> "Audio analysis unavailable"
         analysis.index(video)?.throughMs != video.durationMs -> "Analyzing audio… ${analysis.percent(video)}%"

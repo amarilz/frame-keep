@@ -141,8 +141,12 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(video.name, color = color)
-                    Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.weight(1f))
+                        AnalysisIndicator(model, video)
+                    }
                     LinearProgressIndicator({ video.resume.positionMs.toFloat() / video.durationMs },
                         Modifier.fillMaxWidth().height(2.dp), color = if (completed) color else MaterialTheme.colorScheme.primary)
                 }
@@ -171,6 +175,23 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete video?") },
             text = { Text(video.name) }, dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
             confirmButton = { TextButton({ model.remove(video); deleting = null }) { Text("Delete") } })
+    }
+}
+
+@Composable
+private fun AnalysisIndicator(model: FrameKeep, video: Video) {
+    val status = model.analysisStatus(video)
+    val tint = when {
+        status == null -> MaterialTheme.colorScheme.primary
+        model.analysisUnavailable(video) -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Icon(painterResource(Res.drawable.audio_analysis), status ?: "Audio analyzed", Modifier.size(16.dp), tint)
+    if (status == null) {
+        Icon(painterResource(Res.drawable.check), null, Modifier.size(15.dp), tint)
+    } else {
+        Text(if (model.analysisUnavailable(video)) "!" else "${model.analysisPercent(video)}%",
+            Modifier.padding(start = 3.dp), style = MaterialTheme.typography.labelSmall, color = tint)
     }
 }
 
