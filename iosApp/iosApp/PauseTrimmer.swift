@@ -40,7 +40,7 @@ final class PauseTrimmer {
         let token = generation
         reading = true
         queue.async { [weak self] in
-            let run = source.nextPause(through: position + 0.083)
+            let run = source.nextPause(through: position + 0.1)
             DispatchQueue.main.async {
                 guard let self, self.generation == token else { return }
                 self.reading = false
@@ -72,7 +72,11 @@ private final class PauseReader {
     private var channels = 0
     private var frame = 0
     private var blockStart = 0.0
+    private var windowStart = 0.0
+    private var windowCount = 0
+    private var energy = 0.0
     private var quietStart: Double?
+    private var quietWindows = 0
     private var pause: Range<Double>?
     private var finished = false
 
@@ -138,29 +142,36 @@ private final class PauseReader {
         while running {
             if frame * channels >= samples.count && !readBlock() {
                 finished = true
-                if reader?.status == .completed, let start = quietStart, asset.duration.seconds - start >= 0.083 {
+                if reader?.status == .completed, let start = quietStart, quietWindows >= 4 {
                     pause = start..<asset.duration.seconds
                 }
                 return pause
             }
             let time = blockStart + Double(frame) / rate
-            let confirmed = quietStart.map { time - $0 >= 0.083 } ?? false
-            if time > horizon && !confirmed { return nil }
+            if time > horizon && quietWindows < 4 { return nil }
+            if windowCount == 0 { windowStart = time }
             let offset = frame * channels
             frame += 1
-            var quiet = true
-            for channel in 0..<channels where abs(Int(samples[offset + channel])) > 250 {
-                quiet = false
-                break
+            for channel in 0..<channels {
+                let value = Double(samples[offset + channel])
+                energy += value * value
             }
+            windowCount += 1
+            guard windowCount == 1152 else { continue }
+            // Compare mean square directly to the squared RMS threshold on the PCM16 scale.
+            let quiet = energy < Double(windowCount * channels) * (0.005 * 32768) * (0.005 * 32768)
+            energy = 0
+            windowCount = 0
             if quiet {
-                if quietStart == nil { quietStart = time }
-            } else if let start = quietStart {
-                quietStart = nil
-                if time - start >= 0.083 {
-                    pause = start..<time
-                    return pause
+                if quietWindows == 0 { quietStart = windowStart }
+                quietWindows += 1
+            } else {
+                if let start = quietStart, quietWindows >= 4 {
+                    pause = start..<windowStart
                 }
+                quietWindows = 0
+                quietStart = nil
+                if pause != nil { return pause }
             }
         }
         reader?.cancelReading()
