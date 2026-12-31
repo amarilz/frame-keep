@@ -50,6 +50,7 @@ fun App(model: FrameKeep, version: String) {
     )) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
+                model.statistics -> StatisticsScreen(model)
                 model.settings -> EmailSettings(model.vault, { model.settings = false }, model.queue::settingsSaved)
                 model.outbox -> OutboxScreen(model, queue)
                 else -> Column(Modifier.safeContentPadding().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -97,6 +98,9 @@ private fun Header(model: FrameKeep, version: String, queue: QueueState) {
                     Text("v$version", Modifier.alignByBaseline().padding(start = 6.dp),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+            IconButton({ model.statistics = true }) {
+                Icon(painterResource(Res.drawable.statistics), "Playback statistics")
             }
             if (model.videos.isNotEmpty()) {
                 IconButton(model.platform::pickVideo, enabled = !model.busy) {
@@ -253,6 +257,35 @@ private fun SkipButton(forward: Boolean, onClick: () -> Unit) {
             Icon(painterResource(icon), label, Modifier.size(32.dp))
             Text("15", style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.clearAndSetSemantics {})
+        }
+    }
+}
+
+@Composable
+private fun StatisticsScreen(model: FrameKeep) {
+    var totals by remember { mutableStateOf(model.readSavings()) }
+    LaunchedEffect(model) {
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            totals = model.readSavings()
+        }
+    }
+    Column(Modifier.safeContentPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(model::back) { Text("Back") }
+        Text("Playback statistics", style = MaterialTheme.typography.headlineMedium)
+        Text("All-time savings", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for ((label, time) in listOf("Playback speed" to totals.speedTime, "Skipped pauses" to totals.pauseTime)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth()) {
+                for ((index, unit) in listOf("day", "hour", "minute", "second").withIndex()) {
+                    val value = time[index]
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(value.toString(), style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary)
+                        Text(if (value == 1L) unit else unit + "s", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
         }
     }
 }

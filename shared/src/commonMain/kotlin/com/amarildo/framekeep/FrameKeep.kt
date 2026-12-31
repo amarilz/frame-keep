@@ -70,6 +70,9 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         private set
     internal var actualBytes by mutableStateOf<Long?>(null)
         private set
+    val savings = PlaybackSavings(directory)
+    internal fun readSavings() = PlaybackSavings(root.toString())
+    internal var statistics by mutableStateOf(false)
     internal var settings by mutableStateOf(false)
     internal var outbox by mutableStateOf(false)
     internal fun videoPath(video: Video) = library.path(video).toString()
@@ -90,11 +93,12 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         }
     }
 
-    val canGoBack get() = settings || outbox || playerVisible || busy
+    val canGoBack get() = statistics || settings || outbox || playerVisible || busy
 
     fun back() {
         when {
             busy -> return
+            statistics -> statistics = false
             settings -> settings = false
             outbox -> outbox = false
             selection != null -> exitEditor()

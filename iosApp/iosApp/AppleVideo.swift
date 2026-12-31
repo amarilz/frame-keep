@@ -27,6 +27,9 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
     private var boundary: Any?
     private var endObserver: NSObjectProtocol?
     private var timeObserver: Any?
+    private var seeking = false
+    private var seekToken = 0
+    private var lastSave = ProcessInfo.processInfo.systemUptime
     private var speed: Float = 1
     private var trimEnabled = false
     private var trim: PauseTrimmer?
@@ -75,7 +78,11 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
             return .success
         }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 1000),
-                                                       queue: .main) { [weak self] _ in self?.publish() }
+                                                       queue: .main) { [weak self] _ in
+            guard let self else { return }
+            self.sampleSavings()
+            self.publish()
+        }
     }
 
     deinit {
@@ -146,10 +153,22 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         play(speed: speed)
     }
 
+    private func sampleSavings() {
+        guard wantsPlayback, let savings = model?.savings else { return }
+        savings.advance(positionMs: positionMs, skippedMs: 0)
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastSave >= 5 {
+            savings.save()
+            lastSave = now
+        }
+    }
+
     func play(speed: Float) {
+        sampleSavings()
         if ended { seek(positionMs: 0) }
         self.speed = speed
         try? AVAudioSession.sharedInstance().setActive(true)
+        if !seeking { model?.savings.start(positionMs: positionMs, speed: speed) }
         wantsPlayback = true
         player.playImmediately(atRate: speed)
         publish()
@@ -164,10 +183,15 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         trim?.detach()
         trim = nil
         guard trimEnabled, let item = player.currentItem else { return }
-        trim = PauseTrimmer(player: player, item: item)
+        trim = PauseTrimmer(player: player, item: item) { [weak self] target in
+            guard let self, !self.seeking else { return }
+            self.move(to: target, skip: true)
+        }
     }
 
     func pause() {
+        sampleSavings()
+        model?.savings.stop()
         wantsPlayback = false
         trim?.reset()
         player.pause()
@@ -180,11 +204,40 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         let target = min(end, max(0, positionMs))
         trim?.reset()
         ended = target == end
-        player.seek(to: time(target), toleranceBefore: .zero, toleranceAfter: .zero)
+        move(to: time(target), skip: false)
         publish()
     }
 
+    private func move(to target: CMTime, skip: Bool) {
+        sampleSavings()
+        let start = positionMs
+        let rate = speed
+        seeking = true
+        seekToken += 1
+        let token = seekToken
+        model?.savings.suspendTracking()
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            DispatchQueue.main.async {
+                guard let self, self.seekToken == token, let savings = self.model?.savings else { return }
+                self.seeking = false
+                if finished && skip {
+                    savings.start(positionMs: start, speed: rate)
+                    savings.advance(positionMs: self.positionMs, skippedMs: self.positionMs - start)
+                }
+                if self.wantsPlayback {
+                    savings.start(positionMs: self.positionMs, speed: self.speed)
+                } else {
+                    savings.stop()
+                }
+            }
+        }
+    }
+
     func close() {
+        sampleSavings()
+        model?.savings.stop()
+        seekToken += 1
+        seeking = false
         trim?.detach()
         trim = nil
         MPRemoteCommandCenter.shared().togglePlayPauseCommand.isEnabled = false

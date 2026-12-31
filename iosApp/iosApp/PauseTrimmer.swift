@@ -10,9 +10,10 @@ final class PauseTrimmer {
     private var reader: PauseReader?
     private var generation = 0
     private var reading = false
-    private var seeking = false
+    private let seek: (CMTime) -> Void
 
-    init(player: AVPlayer, item: AVPlayerItem) {
+    init(player: AVPlayer, item: AVPlayerItem, seek: @escaping (CMTime) -> Void) {
+        self.seek = seek
         self.player = player
         asset = item.asset
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 40, timescale: 1000),
@@ -24,7 +25,6 @@ final class PauseTrimmer {
         reader?.cancel()
         reader = nil
         reading = false
-        seeking = false
     }
 
     func detach() {
@@ -34,7 +34,7 @@ final class PauseTrimmer {
     }
 
     private func advance(_ position: Double) {
-        guard let player, player.rate > 0, !reading, !seeking, position.isFinite else { return }
+        guard let player, player.rate > 0, !reading, position.isFinite else { return }
         let source = reader ?? PauseReader(asset: asset, start: position)
         reader = source
         let token = generation
@@ -47,14 +47,7 @@ final class PauseTrimmer {
                 guard let player = self.player, player.rate > 0, let run,
                       player.currentTime().seconds >= run.lowerBound,
                       player.currentTime().seconds < run.upperBound else { return }
-                self.seeking = true
-                player.seek(to: CMTime(seconds: run.upperBound, preferredTimescale: 48000),
-                            toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-                    DispatchQueue.main.async {
-                        guard let self, self.generation == token else { return }
-                        self.seeking = false
-                    }
-                }
+                self.seek(CMTime(seconds: run.upperBound, preferredTimescale: 48000))
             }
         }
     }

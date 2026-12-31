@@ -14,6 +14,9 @@ internal class PauseProcessor : BaseAudioProcessor() {
     var enabled = false
     var skippedFrames = 0L
         private set
+    @Volatile
+    var skippedMs = 0.0
+        private set
     private var pending = ByteArray(0)
     private var size = 0
     private var skipping = false
@@ -33,6 +36,7 @@ internal class PauseProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        val before = skippedFrames
         val stride = inputAudioFormat.bytesPerFrame
         val output = replaceOutputBuffer(inputBuffer.remaining() + size)
         while (inputBuffer.remaining() >= stride) {
@@ -62,6 +66,7 @@ internal class PauseProcessor : BaseAudioProcessor() {
                 }
             }
         }
+        skippedMs += (skippedFrames - before) * 1000.0 / inputAudioFormat.sampleRate
         output.flip()
     }
 
