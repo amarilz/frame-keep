@@ -99,13 +99,13 @@ private fun Header(model: FrameKeep, version: String, queue: QueueState) {
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            IconButton({ model.statistics = true }) {
-                Icon(painterResource(Res.drawable.statistics), "Playback statistics")
-            }
             if (model.videos.isNotEmpty()) {
                 IconButton(model.platform::pickVideo, enabled = !model.busy) {
                     Icon(painterResource(Res.drawable.add), "Import video", tint = MaterialTheme.colorScheme.primary)
                 }
+            }
+            IconButton({ model.statistics = true }) {
+                Icon(painterResource(Res.drawable.statistics), "Playback statistics")
             }
         }
         val status = queue.outboxAlert
