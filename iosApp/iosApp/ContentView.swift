@@ -15,7 +15,7 @@ final class AppHost: ObservableObject {
         }
         #endif
         model = FrameKeep(directory: root.path, platform: platform,
-                          vault: KeychainSettings(), factory: AppleSmtpFactory())
+                          vault: KeychainSettings(), factory: AppleSmtpFactory(), transcriber: AppleTranscriber())
         platform.model = model
         #if DEBUG
         if let fixture = ProcessInfo.processInfo.environment["FRAME_KEEP_TEST_VIDEO"] {

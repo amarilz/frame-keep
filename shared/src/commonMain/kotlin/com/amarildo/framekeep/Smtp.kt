@@ -46,13 +46,14 @@ internal fun videoSize(bytes: Long): String {
 class SmtpSender {
     /** Blocking operation. The caller opens the connection on a worker thread. */
     @Throws(Exception::class)
-    fun send(channel: SmtpChannel, settings: MailSettings, video: ByteArray, id: String, subject: String) {
-        deliver(channel, settings, video, id, subject, transmitted = {}, accepted = {})
+    fun send(channel: SmtpChannel, settings: MailSettings, video: ByteArray, id: String, subject: String, transcription: String) {
+        deliver(channel, settings, video, id, subject, transcription, transmitted = {}, accepted = {})
     }
 
     internal fun deliver(channel: SmtpChannel, settings: MailSettings, video: ByteArray, id: String,
-                         subject: String, transmitted: () -> Unit, accepted: () -> Unit) {
+                         subject: String, transcription: String, transmitted: () -> Unit, accepted: () -> Unit) {
         try {
+            require(transcription.isNotBlank())
             settings.validate()
             require(id.matches(Regex("[a-zA-Z0-9-]{1,80}")))
             fun reply(code: Int, authenticating: Boolean = false): List<String> {
@@ -107,8 +108,11 @@ class SmtpSender {
                 "Subject: ${encodedSubject(subject)}",
                 "Message-ID: <$id@framekeep.local>", "MIME-Version: 1.0",
                 "Content-Type: multipart/mixed; boundary=\"$boundary\"", "",
-                "--$boundary", "Content-Type: text/plain; charset=UTF-8", "",
-                "Video clip from Frame Keep.", "Video size: ${videoSize(video.size.toLong())}", "--$boundary",
+                "--$boundary", "Content-Type: text/plain; charset=UTF-8",
+                "Content-Transfer-Encoding: base64", "",
+                Base64.encode(("Video clip from Frame Keep.\r\nVideo size: ${videoSize(video.size.toLong())}" +
+                    "\r\n\r\n$transcription").encodeToByteArray()).chunked(76).joinToString("\r\n"),
+                "--$boundary",
                 "Content-Type: video/mp4", "Content-Disposition: attachment; filename=\"$filename\"",
                 "Content-Transfer-Encoding: base64", ""
             )

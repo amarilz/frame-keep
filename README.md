@@ -19,6 +19,8 @@ Frame Keep is a Kotlin Multiplatform video player for Android and iOS. It keeps 
 4. **Export clip** shows the actual attachment size after preparing an MP4. The estimate uses the average size per second of the original. The first export uses the normal quality settings. A precise cut or a format conversion can require re-encoding.
 5. The app uses an 18 MB attachment limit to allow for email encoding overhead. For larger clips, choose **Compress** or **Adjust selection**. Check the actual size again and confirm with **Send email**.
 
+Frame Keep transcribes the audio of the exported clip on the device. TinyASR and TinyLID recognize Italian or English automatically. The email body includes the transcript and the MP4 remains attached. If the clip has no audio, no recognizable speech or a transcription error, it stays in the outbox. Retry reuses a saved transcript when available. The app removes the transcript with the clip.
+
 The subject includes the video name and original time range, for example `[Frame Keep] Lecture.mp4 · 04:30–05:30`. Long names are shortened to fit the outbox filename. The outbox holds an independent copy until the server accepts it or you remove it. The dot on the envelope indicates a pending upload or a delivery problem. It disappears when the last clip is accepted. A failed delivery pauses the queue. Open **Outbox** to see the failure and retry. A missing final SMTP reply can cause a duplicate if the server already accepted the message.
 
 ## Project structure
@@ -30,14 +32,16 @@ The subject includes the video name and original time range, for example `[Frame
 
 ## Running the app
 
-Install JDK 17 or newer and the Android SDK with platform 37.1. Use Android Studio or build with Gradle.
+Both builds require Python 3, curl and Rust with Cargo (edition 2024). The first build downloads the pinned [TinyASR](https://github.com/dkaraush/tinyasr) source and models into `build/asr`. The app bundles the models for offline transcription.
+
+Install JDK 17 or newer, Android SDK platform 37.1, NDK 28.2.13676358 and the Rust target `aarch64-linux-android`. Use an ARM64 Android device or emulator. Use Android Studio or build with Gradle.
 
 ```sh
 ./gradlew :androidApp:assembleDebug
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ```
 
-On macOS, open `iosApp/iosApp.xcodeproj` in Xcode and run the `iosApp` scheme on an Apple silicon simulator. The Xcode build invokes Gradle to embed the Kotlin framework. For a physical device, create `iosApp/Configuration/Signing.local.xcconfig` with `IOS_DEVELOPMENT_TEAM = YOUR_TEAM_ID`. Git ignores this file. Both targets inherit the local team. Enable the same App Group (`group.com.amarildo.framekeep`) for the app and its share extension. If you use a different group, update the entitlements and both Swift group lookups.
+On macOS, install the Rust targets `aarch64-apple-ios` and `aarch64-apple-ios-sim`, then open `iosApp/iosApp.xcodeproj` in Xcode and run the `iosApp` scheme on an Apple silicon simulator. The Xcode build invokes Gradle to embed the Kotlin framework. For a physical device, create `iosApp/Configuration/Signing.local.xcconfig` with `IOS_DEVELOPMENT_TEAM = YOUR_TEAM_ID`. Git ignores this file. Both targets inherit the local team. Enable the same App Group (`group.com.amarildo.framekeep`) for the app and its share extension. If you use a different group, update the entitlements and both Swift group lookups.
 
 ## Tests
 

@@ -8,7 +8,7 @@ import javax.net.ssl.TrustManagerFactory
 import kotlin.io.encoding.Base64
 import org.junit.Test
 import java.io.File
-import okio.Path.Companion.toOkioPath
+import okio.ByteString.Companion.encodeUtf8
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
@@ -42,17 +42,17 @@ class SmtpIntegrationTest {
             val directory = File(instrumentation.targetContext.cacheDir, java.util.UUID.randomUUID().toString())
             check(directory.mkdir())
             val video = Base64.decode(arg("video"))
-            val outbox = Outbox(directory.path)
+            // Distinct timestamps keep the FIFO test deterministic even on a fast emulator.
             for (index in 1..2) {
-                val clip = File(directory, "draft.mp4")
-                clip.writeBytes(video)
-                outbox.enqueue(clip.toOkioPath(), 1000, "[Frame Keep] Clip $index · 00:00–00:01")
+                val subject = "[Frame Keep] Clip $index · 00:00–00:01"
+                val encoded = subject.encodeUtf8().base64Url().trimEnd('=')
+                File(directory, "176726227${index}000-android$mode$index-1000-$encoded.mp4").writeBytes(video)
             }
             val store = vault()
             store.save(settings.pack())
             val queue = DeliveryQueue(directory.path, store, object : SmtpConnectionFactory {
                 override fun connect(settings: MailSettings) = AndroidSmtpChannel(settings.host, settings.port, factory)
-            })
+            }, Transcriber { "Lezione di città" })
             runBlocking {
                 withContext(Dispatchers.Main) { queue.setForeground(true) }
                 val stopped = withTimeout(45000) { queue.state.first { it.problem.isNotEmpty() } }

@@ -43,7 +43,7 @@ class AndroidHost(context: Context, private val picker: () -> Unit, ready: (Fram
             val host = FrameKeep(app.filesDir.absolutePath, platform, AndroidSettingsVault(app),
                 object : SmtpConnectionFactory {
                     override fun connect(settings: MailSettings) = AndroidSmtpChannel(settings.host, settings.port)
-                })
+                }, AndroidTranscriber(app))
             controller.get().currentMediaItem?.mediaId?.let(host::restoreSession)
             model = host
             ready(host)

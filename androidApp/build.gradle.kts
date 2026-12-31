@@ -40,7 +40,23 @@ val appBuildNumber = requireNotNull(
     "APP_BUILD_NUMBER in AppVersion.xcconfig must be an integer from 1 to 2100000000"
 }
 
+val asrOutput = layout.buildDirectory.dir("asr")
+val buildAsr by tasks.registering(Exec::class) {
+    val ndk = androidComponents.sdkComponents.ndkDirectory
+    workingDir(rootDir)
+    inputs.dir(rootDir.resolve("native"))
+    outputs.dir(asrOutput)
+    commandLine("bash", "native/build.sh", "android", asrOutput.get().asFile, ndk.get().asFile)
+}
+
+tasks.named("preBuild").configure { dependsOn(buildAsr) }
+
 android {
+    ndkVersion = "28.2.13676358"
+    sourceSets.getByName("main") {
+        assets.srcDir(asrOutput.get().dir("assets").asFile)
+        jniLibs.srcDir(asrOutput.get().dir("jni").asFile)
+    }
     namespace = "com.amarildo.framekeep"
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("test-fixtures"))
     compileSdk {
@@ -50,6 +66,7 @@ android {
     }
 
     defaultConfig {
+        ndk.abiFilters += "arm64-v8a"
         applicationId = "com.amarildo.framekeep"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
