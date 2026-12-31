@@ -36,8 +36,8 @@ internal expect fun VideoThumbnail(platform: VideoPlatform, path: String, midpoi
 fun App(model: FrameKeep, version: String) {
     val queue by model.queue.state.collectAsState()
     val libraryScroll = rememberLazyListState()
-    LaunchedEffect(model.importRevision) {
-        if (model.importRevision > 0) libraryScroll.scrollToItem(0)
+    LaunchedEffect(model.libraryScrollRevision) {
+        if (model.libraryScrollRevision > 0) libraryScroll.scrollToItem(0)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.setForeground(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.setForeground(false) }

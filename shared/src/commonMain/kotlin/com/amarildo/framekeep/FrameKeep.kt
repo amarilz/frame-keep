@@ -51,7 +51,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     internal val queue = DeliveryQueue((root / "outbox").toString(), vault, factory)
     internal var videos by mutableStateOf(library.videos)
         private set
-    internal var importRevision by mutableIntStateOf(0)
+    internal var libraryScrollRevision by mutableIntStateOf(0)
         private set
     internal var speed by mutableStateOf(library.speed)
         private set
@@ -134,7 +134,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
                 }
                 library.commitImport(video)
                 videos = library.videos
-                if (existing.none { it.id == video.id }) importRevision++
+                if (existing.none { it.id == video.id }) libraryScrollRevision++
                 success = true
             } catch (_: Exception) {
                 error = "This video could not be imported."
@@ -191,6 +191,10 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         if (done != saved.completed || wasPlaying && !playing || kotlin.math.abs(positionMs - saved.positionMs) >= 3000) {
             checkpoint()
         }
+        if (done && wasPlaying && playerVisible) {
+            clearPlayer()
+            libraryScrollRevision++
+        }
     }
 
     private fun checkpoint() {
@@ -207,6 +211,10 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         if (active == null) return
         sample()
         checkpoint()
+        if (active != null) clearPlayer()
+    }
+
+    private fun clearPlayer() {
         platform.close()
         active = null
         playerVisible = false
@@ -261,10 +269,11 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     }
 
     internal fun edit() {
-        val video = active ?: return
+        if (active == null) return
         resumeAfterEditor = playing
         platform.pause()
         sample()
+        val video = active ?: return
         checkpoint()
         preview(ClipSelection.centered(video.durationMs, positionMs), true)
     }
