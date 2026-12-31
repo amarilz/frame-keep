@@ -18,8 +18,6 @@ internal class VideoLibrary(private val directory: Path) {
     private val index = directory / "library.json"
     private val entries = mutableListOf<Video>()
     val videos: List<Video> get() = entries.toList()
-    var skipSilence = false
-        private set
     var speed = PlaybackSpeed()
         private set
 
@@ -27,7 +25,6 @@ internal class VideoLibrary(private val directory: Path) {
         files.createDirectories(directory)
         if (files.exists(index)) {
             val root = Json.parseToJsonElement(files.read(index) { readUtf8() }).jsonObject
-            skipSilence = root["skipSilence"]?.jsonPrimitive?.boolean ?: false
             speed = PlaybackSpeed(root.getValue("speed").jsonPrimitive.int)
             for (item in root.getValue("videos").jsonArray) {
                 val fields = item.jsonObject
@@ -41,6 +38,7 @@ internal class VideoLibrary(private val directory: Path) {
                     ),
                 ))
             }
+            if ("skipSilence" in root) save(videos, speed)
         }
     }
 
@@ -94,7 +92,6 @@ internal class VideoLibrary(private val directory: Path) {
         return video
     }
 
-    fun updateSkipSilence(enabled: Boolean) = save(videos, speed, enabled)
 
     fun updateSpeed(value: PlaybackSpeed) = save(videos, value)
 
@@ -116,10 +113,9 @@ internal class VideoLibrary(private val directory: Path) {
         files.delete(path(video))
     }
 
-    private fun save(updated: List<Video>, rate: PlaybackSpeed, skip: Boolean = skipSilence) {
+    private fun save(updated: List<Video>, rate: PlaybackSpeed) {
         val root = buildJsonObject {
             put("speed", rate.tenths)
-            put("skipSilence", skip)
             putJsonArray("videos") {
                 for (video in updated) {
                     addJsonObject {
@@ -138,6 +134,5 @@ internal class VideoLibrary(private val directory: Path) {
         entries.clear()
         entries.addAll(updated)
         speed = rate
-        skipSilence = skip
     }
 }

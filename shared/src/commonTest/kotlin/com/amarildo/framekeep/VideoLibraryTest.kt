@@ -18,11 +18,13 @@ class VideoLibraryTest {
             library.updatePosition(second.id, ResumePoint(40000, true))
             library.updatePosition(first.id, ResumePoint(12000), moveToTop = true)
             library.updateSpeed(PlaybackSpeed(25))
-            library.updateSkipSilence(true)
 
+            val index = directory / "library.json"
+            val saved = FileSystem.SYSTEM.read(index) { readUtf8() }
+            FileSystem.SYSTEM.write(index) { writeUtf8(saved.replaceFirst("{", "{\"skipSilence\":true,")) }
             val reopened = VideoLibrary(directory)
+            assertEquals(saved, FileSystem.SYSTEM.read(index) { readUtf8() })
             assertEquals(2.5f, reopened.speed.rate)
-            assertTrue(reopened.skipSilence)
             assertEquals(library.videos, reopened.videos)
             assertEquals(first.id, reopened.videos.first().id)
             val duplicate = reopened.importVideo("renamed.mp4", Buffer().writeUtf8("a")) {

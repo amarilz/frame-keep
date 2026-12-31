@@ -100,40 +100,6 @@ class VideoIntegrationTest {
     }
 
     @Test
-    fun silenceIsSkippedOnlyWhenEnabled() {
-        val activity = importFixture("silence.mp4")
-        try {
-            waitFor("silence.mp4")
-            click("silence.mp4")
-            waitFor("Create clip")
-            click("Pause")
-            waitFor("Play")
-            click("Back 15 seconds")
-            if (find(ui.rootInActiveWindow, "1.1×") != null) {
-                click("1.1×")
-                click("Decrease speed")
-            } else {
-                click("1.0×")
-            }
-            click("Skip pauses")
-            waitFor("00:12 left")
-            val start = SystemClock.elapsedRealtime()
-            click("Play")
-            waitFor("00:09")
-            assertTrue("The quiet stretch should be skipped", SystemClock.elapsedRealtime() - start < 6500)
-            click("Pause")
-            click("Skip pauses")
-            click("Back 15 seconds")
-            waitFor("00:12 left")
-            click("Stop playback")
-            waitFor("Import video")
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-            File(context.cacheDir, "silence.mp4").delete()
-        }
-    }
-
-    @Test
     fun sharedVideoCanBeTrimmedExportedAndReopened() {
         val activity = importFixture("fixture.mp4")
         val file = File(context.cacheDir, "fixture.mp4")

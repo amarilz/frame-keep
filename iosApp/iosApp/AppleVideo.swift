@@ -31,8 +31,6 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
     private var seekToken = 0
     private var lastSave = ProcessInfo.processInfo.systemUptime
     private var speed: Float = 1
-    private var trimEnabled = false
-    private var trim: PauseTrimmer?
     private var title = ""
     private var ended = false
     private var wantsPlayback = false
@@ -142,7 +140,6 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         let item = AVPlayerItem(url: URL(fileURLWithPath: path))
         item.audioTimePitchAlgorithm = .timeDomain
         player.replaceCurrentItem(with: item)
-        updateTrim()
         MPRemoteCommandCenter.shared().togglePlayPauseCommand.isEnabled = true
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
             object: item, queue: .main) { [weak self] _ in
@@ -155,7 +152,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
 
     private func sampleSavings() {
         guard wantsPlayback, let savings = model?.savings else { return }
-        savings.advance(positionMs: positionMs, skippedMs: 0)
+        savings.advance(positionMs: positionMs)
         let now = ProcessInfo.processInfo.systemUptime
         if now - lastSave >= 5 {
             savings.save()
@@ -174,26 +171,10 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         publish()
     }
 
-    func setTrimEnabled(enabled: Bool) {
-        trimEnabled = enabled
-        updateTrim()
-    }
-
-    private func updateTrim() {
-        trim?.detach()
-        trim = nil
-        guard trimEnabled, let item = player.currentItem else { return }
-        trim = PauseTrimmer(player: player, item: item) { [weak self] target in
-            guard let self, !self.seeking else { return }
-            self.move(to: target, skip: true)
-        }
-    }
-
     func pause() {
         sampleSavings()
         model?.savings.stop()
         wantsPlayback = false
-        trim?.reset()
         player.pause()
         publish()
     }
@@ -202,28 +183,16 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         let duration = player.currentItem?.duration.seconds ?? 0
         let end = duration.isFinite && duration > 0 ? Int64(duration * 1000) : Int64.max
         let target = min(end, max(0, positionMs))
-        trim?.reset()
         ended = target == end
-        move(to: time(target), skip: false)
-        publish()
-    }
-
-    private func move(to target: CMTime, skip: Bool) {
         sampleSavings()
-        let start = positionMs
-        let rate = speed
         seeking = true
         seekToken += 1
         let token = seekToken
         model?.savings.suspendTracking()
-        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+        player.seek(to: time(target), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self, self.seekToken == token, let savings = self.model?.savings else { return }
                 self.seeking = false
-                if finished && skip {
-                    savings.start(positionMs: start, speed: rate)
-                    savings.advance(positionMs: self.positionMs, skippedMs: self.positionMs - start)
-                }
                 if self.wantsPlayback {
                     savings.start(positionMs: self.positionMs, speed: self.speed)
                 } else {
@@ -231,6 +200,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
                 }
             }
         }
+        publish()
     }
 
     func close() {
@@ -238,8 +208,6 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         model?.savings.stop()
         seekToken += 1
         seeking = false
-        trim?.detach()
-        trim = nil
         MPRemoteCommandCenter.shared().togglePlayPauseCommand.isEnabled = false
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil

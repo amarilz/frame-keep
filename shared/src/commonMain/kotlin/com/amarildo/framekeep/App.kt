@@ -3,8 +3,6 @@ package com.amarildo.framekeep
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -192,11 +190,6 @@ private fun SpeedControls(model: FrameKeep) {
             Icon(painterResource(Res.drawable.add), "Increase speed")
         }
     }
-    Row(Modifier.fillMaxWidth().toggleable(model.skipSilence, role = Role.Switch,
-        onValueChange = model::setSkipSilence), verticalAlignment = Alignment.CenterVertically) {
-        Text("Skip pauses", Modifier.weight(1f))
-        Switch(checked = model.skipSilence, onCheckedChange = null)
-    }
 }
 
 @Composable
@@ -274,16 +267,14 @@ private fun StatisticsScreen(model: FrameKeep) {
         TextButton(model::back) { Text("Back") }
         Text("Playback statistics", style = MaterialTheme.typography.headlineMedium)
         Text("All-time savings", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        for ((label, time) in listOf("Playback speed" to totals.speedTime, "Skipped pauses" to totals.pauseTime)) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth()) {
-                for ((index, unit) in listOf("day", "hour", "minute", "second").withIndex()) {
-                    val value = time[index]
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(value.toString(), style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.primary)
-                        Text(if (value == 1L) unit else unit + "s", style = MaterialTheme.typography.labelMedium)
-                    }
+        Text("Playback speed", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth()) {
+            for ((index, unit) in listOf("day", "hour", "minute", "second").withIndex()) {
+                val value = totals.speedTime[index]
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(value.toString(), style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text(if (value == 1L) unit else unit + "s", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

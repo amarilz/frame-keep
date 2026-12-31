@@ -9,7 +9,6 @@ class PlaybackSavings(directory: String) {
     private val file = directory.toPath() / "playback-savings"
     private val fs = FileSystem.SYSTEM
     private var speedMs = 0.0
-    private var skipMs = 0.0
     private var dirty = false
     private var position: Long? = null
     private var rate = 1.0
@@ -20,30 +19,28 @@ class PlaybackSavings(directory: String) {
 
     private fun reload() {
         if (!fs.exists(file)) return
-        val values = fs.read(file) { readUtf8() }.split(' ')
-        speedMs = values[0].toDouble()
-        skipMs = values[1].toDouble()
+        val stored = fs.read(file) { readUtf8() }
+        speedMs = stored.substringBefore(' ').toDouble()
+        if (' ' in stored) {
+            dirty = true
+            save()
+        }
     }
 
     internal val speedTime get() = savedTime(speedMs.roundToLong())
-    internal val pauseTime get() = savedTime(skipMs.roundToLong())
 
     fun start(positionMs: Long, speed: Float) {
         position = positionMs
         rate = speed.toDouble()
     }
 
-    fun advance(positionMs: Long, skippedMs: Long) {
+    fun advance(positionMs: Long) {
         val previous = position ?: return
         position = positionMs
         val elapsed = positionMs - previous
-        if (elapsed <= 0) return
-        val skipped = skippedMs.coerceIn(0, elapsed)
-        val played = elapsed - skipped
-        if (skipped == 0L && rate == 1.0) return
+        if (elapsed <= 0 || rate == 1.0) return
         dirty = true
-        speedMs += played * (1 - 1 / rate)
-        skipMs += skipped / rate
+        speedMs += elapsed * (1 - 1 / rate)
     }
 
     fun suspendTracking() {
@@ -58,7 +55,7 @@ class PlaybackSavings(directory: String) {
     fun save() {
         if (!dirty) return
         val tmp = file.parent!! / "playback-savings.tmp"
-        fs.write(tmp) { writeUtf8("$speedMs $skipMs") }
+        fs.write(tmp) { writeUtf8(speedMs.toString()) }
         fs.atomicMove(tmp, file)
         dirty = false
     }
