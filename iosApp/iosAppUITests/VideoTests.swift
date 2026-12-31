@@ -9,39 +9,6 @@ final class VideoTests: XCTestCase {
         button.tap()
     }
 
-    func testSkipSilence() {
-        continueAfterFailure = false
-        app.launchEnvironment["FRAME_KEEP_TEST_DIRECTORY"] = UUID().uuidString
-        app.launchEnvironment["FRAME_KEEP_TEST_VIDEO"] = "silence.mp4"
-        app.launch()
-        XCTAssertTrue(app.staticTexts["silence.mp4"].waitForExistence(timeout: 15))
-        app.staticTexts["silence.mp4"].tap()
-        tap("Pause")
-        tap("Back 15 seconds")
-        tap("1.0×")
-        let toggle = app.descendants(matching: .any)["Skip pauses"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
-        toggle.tap()
-        XCTAssertTrue(app.staticTexts["00:12 left"].waitForExistence(timeout: 5), app.debugDescription)
-        tap("Play")
-        XCTAssertTrue(app.staticTexts["00:09"].waitForExistence(timeout: 6), app.debugDescription)
-        if app.buttons["Pause"].exists { app.buttons["Pause"].tap() }
-        tap("Library")
-        tap("Playback statistics")
-        XCTAssertTrue(app.staticTexts["Skipped pauses"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["days"].exists)
-        XCTAssertTrue(app.staticTexts["hours"].exists)
-        XCTAssertTrue(app.staticTexts["minutes"].exists)
-        XCTAssertTrue(app.staticTexts["seconds"].exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label MATCHES '[5-9]'")).count > 0)
-        tap("Back")
-        app.staticTexts["silence.mp4"].firstMatch.tap()
-        tap("1.0×")
-        toggle.tap()
-        tap("Back 15 seconds")
-        XCTAssertTrue(app.staticTexts["00:12 left"].waitForExistence(timeout: 5), app.debugDescription)
-    }
-
     func testImportPlaybackAndClipReview() {
         continueAfterFailure = false
         app.launchEnvironment["FRAME_KEEP_TEST_DIRECTORY"] = UUID().uuidString
@@ -86,6 +53,10 @@ final class VideoTests: XCTestCase {
         XCTAssertTrue(app.buttons["1.1×"].waitForExistence(timeout: 10), app.debugDescription)
         tap("Library")
         tap("Stop playback")
+        tap("Playback statistics")
+        XCTAssertTrue(app.staticTexts["Playback speed"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["seconds"].exists)
+        tap("Back")
         app.staticTexts["fixture.mp4"].press(forDuration: 0.8)
         tap("Mark as watched")
         XCTAssertTrue(app.staticTexts["Completed"].waitForExistence(timeout: 5))

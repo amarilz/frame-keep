@@ -10,7 +10,6 @@ interface VideoPlatform {
     fun inspect(path: String): Long
     fun open(path: String, title: String, positionMs: Long, speed: Float)
     fun play(speed: Float)
-    fun setTrimEnabled(enabled: Boolean)
     fun pause()
     fun seek(positionMs: Long)
     fun close()
@@ -45,8 +44,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     private val fs = FileSystem.SYSTEM
     private val library = VideoLibrary(root / "videos")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    internal var skipSilence by mutableStateOf(library.skipSilence)
-        private set
     private val draft = root / "draft.mp4"
     internal val queue = DeliveryQueue((root / "outbox").toString(), vault, factory)
     internal var videos by mutableStateOf(library.videos)
@@ -83,7 +80,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     init {
         fs.delete(draft)
         queue.setForeground(true)
-        platform.setTrimEnabled(skipSilence)
 
         scope.launch {
             while (isActive) {
@@ -254,12 +250,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         positionMs = target.coerceIn(0, video.durationMs)
         platform.seek(positionMs)
         checkpoint()
-    }
-
-    internal fun setSkipSilence(enabled: Boolean) {
-        library.updateSkipSilence(enabled)
-        skipSilence = enabled
-        platform.setTrimEnabled(enabled)
     }
 
     internal fun changeSpeed(faster: Boolean) {
