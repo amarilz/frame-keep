@@ -92,5 +92,10 @@ final class VideoTests: XCTestCase {
         app.staticTexts["fixture.mp4"].press(forDuration: 0.8)
         tap("Mark as unwatched")
         XCTAssertTrue(app.staticTexts["00:00 / 00:08"].waitForExistence(timeout: 5))
+        app.staticTexts["fixture.mp4"].tap()
+        XCTAssertTrue(app.buttons["Library"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Completed"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["Library"].exists)
+        XCTAssertFalse(app.buttons["Stop playback"].exists)
     }
 }
