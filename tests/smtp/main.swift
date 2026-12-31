@@ -39,7 +39,12 @@ for (mode, port) in [("implicit", fixture.implicit), ("starttls", fixture.startt
         try fixture.video.write(to: directory.appendingPathComponent(name))
     }
     try vault.save(value: settings.pack())
-    let queue = DeliveryQueue(directory: directory.path, vault: vault, factory: AppleSmtpFactory())
+    final class Fixture: Transcriber {
+        func transcribe(path: String) throws -> String {
+            URL(fileURLWithPath: path).lastPathComponent.components(separatedBy: "-")[1].hasSuffix("1") ? "" : "Lezione di città"
+        }
+    }
+    let queue = DeliveryQueue(directory: directory.path, vault: vault, factory: AppleSmtpFactory(), transcriber: Fixture())
     func state() -> QueueState { queue.state.value as! QueueState }
     queue.setForeground(value: true)
     try waitFor { !state().problem.isEmpty }

@@ -14,7 +14,7 @@ import okio.ByteString.Companion.encodeUtf8
 // A same-directory rename commits both the payload and its state in one operation.
 internal enum class Stage(val problem: String = "") {
     PENDING, RETRY, SENDING, AWAITING, RESENDING, AWAITING_AGAIN, SENT,
-    INTERRUPTED("Send interrupted"), CONNECTION("Connection failed"),
+    TRANSCRIPTION("Transcription failed. Check the clip audio and retry."), INTERRUPTED("Send interrupted"), CONNECTION("Connection failed"),
     AUTH("Authentication failed"), REJECTED("Message rejected by server"),
     MISSING("Server confirmation missing"), TLS("Secure connection failed"),
     UNAVAILABLE("Mail server temporarily unavailable"), UNSUPPORTED("SMTP authentication method unavailable")
@@ -30,6 +30,12 @@ internal data class Entry(val name: String, val stage: Stage, val diagnostic: St
 }
 
 private class QueuePersistenceFailure(cause: Exception) : Exception(cause)
+
+fun interface Transcriber {
+    @Throws(Exception::class)
+    /** Return an empty string for a valid clip without speech. Throw on a technical failure. */
+    fun transcribe(path: String): String
+}
 
 internal class Outbox(directory: String) {
     private val dir = directory.toPath()
@@ -67,7 +73,24 @@ internal class Outbox(directory: String) {
         return next
     }
     fun video(entry: Entry) = fs.read(path(entry)) { readByteArray() }
-    fun remove(entry: Entry) = fs.delete(path(entry), mustExist = true)
+    private fun transcript(entry: Entry) = dir / (entry.id + ".txt")
+
+    fun transcription(entry: Entry, transcriber: Transcriber): String {
+        val target = transcript(entry)
+        if (fs.exists(target)) return fs.read(target) { readUtf8() }.also { require(it.isNotBlank()) }
+        val text = transcriber.transcribe(path(entry).toString()).trim()
+            .ifEmpty { "Nessun parlato rilevato" }
+        val temporary = dir / (entry.id + ".tmp")
+        fs.write(temporary) { writeUtf8(text) }
+        fs.atomicMove(temporary, target)
+        return text
+    }
+
+    fun remove(entry: Entry) {
+        fs.delete(dir / (entry.id + ".tmp"))
+        fs.delete(transcript(entry))
+        fs.delete(path(entry), mustExist = true)
+    }
 }
 
 data class WaitingClip(val name: String, val subject: String, val created: Long, val duration: Long, val status: String,
@@ -85,9 +108,9 @@ internal val QueueState.outboxAlert: String?
 
 /** Public actions run on the main thread. The active file belongs exclusively to the sending worker. */
 class DeliveryQueue internal constructor(directory: String, private val vault: SettingsVault,
-    private val factory: SmtpConnectionFactory, main: CoroutineDispatcher, private val worker: CoroutineDispatcher) {
-    constructor(directory: String, vault: SettingsVault, factory: SmtpConnectionFactory) :
-        this(directory, vault, factory, Dispatchers.Main.immediate, Dispatchers.IO)
+    private val factory: SmtpConnectionFactory, private val transcriber: Transcriber, main: CoroutineDispatcher, private val worker: CoroutineDispatcher) {
+    constructor(directory: String, vault: SettingsVault, factory: SmtpConnectionFactory, transcriber: Transcriber) :
+        this(directory, vault, factory, transcriber, Dispatchers.Main.immediate, Dispatchers.IO)
 
     private val files = Outbox(directory)
     private val scope = CoroutineScope(SupervisorJob() + main)
@@ -186,10 +209,15 @@ class DeliveryQueue internal constructor(directory: String, private val vault: S
     private fun transmit(attempt: Entry, settings: MailSettings, second: Boolean): Entry {
         var entry = attempt
         val video = files.video(entry)
+        val text = try {
+            files.transcription(entry, transcriber)
+        } catch (_: Exception) {
+            return files.move(entry, Stage.TRANSCRIPTION)
+        }
         var diagnostic = ""
         val outcome = try {
             val channel = factory.connect(settings)
-            SmtpSender().deliver(channel, settings, video, entry.id, entry.subject,
+            SmtpSender().deliver(channel, settings, video, entry.id, entry.subject, text,
                 transmitted = { entry = files.move(entry, if (second) Stage.AWAITING_AGAIN else Stage.AWAITING) },
                 accepted = { entry = files.move(entry, Stage.SENT) })
             return entry

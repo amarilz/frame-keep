@@ -20,6 +20,36 @@ class MailTest {
     }
 
     @Test
+    fun transcriptionErrorsAreRetriedAndSuccessfulResultsAreCached() {
+        val fs = FileSystem.SYSTEM
+        val directory = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "outbox-${Random.nextLong()}"
+        try {
+            fs.createDirectories(directory)
+            val file = directory / "clip.mp4"
+            fs.write(file) { writeUtf8("video") }
+            val outbox = Outbox(directory.toString())
+            outbox.enqueue(file, 1000, "Clip")
+            val clip = outbox.entries().single()
+            kotlin.test.assertFailsWith<IllegalStateException> {
+                outbox.transcription(clip, Transcriber { error("Decoder failed") })
+            }
+            assertEquals("Città", outbox.transcription(clip, Transcriber { " Città " }))
+            val restored = Outbox(directory.toString())
+            val retry = restored.move(restored.entries().single(), Stage.RETRY)
+            assertEquals("Città", restored.transcription(retry, Transcriber { error("Repeated transcription") }))
+            restored.remove(retry)
+            assertTrue(fs.list(directory).isEmpty())
+            fs.write(file) { writeUtf8("silent video") }
+            outbox.enqueue(file, 1000, "Silent")
+            val silent = outbox.entries().single()
+            assertEquals("Nessun parlato rilevato", outbox.transcription(silent, Transcriber { "" }))
+            assertEquals("Nessun parlato rilevato", restored.transcription(silent, Transcriber { error("Repeated transcription") }))
+        } finally {
+            fs.deleteRecursively(directory)
+        }
+    }
+
+    @Test
     fun queuedVideoSurvivesReopeningAndIsSentToTheConfiguredAddress() {
         val fs = FileSystem.SYSTEM
         val directory = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "outbox-${Random.nextLong()}"
@@ -44,7 +74,7 @@ class MailTest {
             }
             val settings = MailSettings(true, "me@example.org", "smtp.gmail.com", 465,
                 false, "me@example.org", "test")
-            SmtpSender().send(channel, unpack(settings.pack()), outbox.video(clip), clip.id, clip.subject)
+            SmtpSender().send(channel, unpack(settings.pack()), outbox.video(clip), clip.id, clip.subject, "Città\r\n.\r\nFine")
             val message = wire.toString()
             assertTrue("RCPT TO:<me@example.org>" in message)
             assertTrue("Content-Type: video/mp4" in message)
@@ -53,7 +83,11 @@ class MailTest {
                 Base64.decode(it.removePrefix("=?UTF-8?B?").removeSuffix("?=")).decodeToString()
             }
             assertEquals(subject, decoded)
-            val payload = message.substringAfter("Content-Transfer-Encoding: base64\r\n\r\n")
+            val body = message.substringAfter("Content-Transfer-Encoding: base64\r\n\r\n")
+                .substringBefore("\r\n--").replace("\r\n", "")
+            assertEquals("Video clip from Frame Keep.\r\nVideo size: 17.0 KB\r\n\r\nCittà\r\n.\r\nFine",
+                Base64.decode(body).decodeToString())
+            val payload = message.substringAfterLast("Content-Transfer-Encoding: base64\r\n\r\n")
                 .substringBefore("\r\n--").replace("\r\n", "")
             assertContentEquals(bytes, Base64.decode(payload))
         } finally {

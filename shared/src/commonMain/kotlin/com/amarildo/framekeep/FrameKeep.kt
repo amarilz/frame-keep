@@ -39,13 +39,13 @@ internal fun clipSubject(name: String, selection: ClipSelection): String {
 internal const val MAX_ATTACHMENT_BYTES = 18_000_000L
 
 class FrameKeep(directory: String, internal val platform: VideoPlatform,
-                internal val vault: SettingsVault, factory: SmtpConnectionFactory) {
+                internal val vault: SettingsVault, factory: SmtpConnectionFactory, transcriber: Transcriber) {
     private val root = directory.toPath()
     private val fs = FileSystem.SYSTEM
     private val library = VideoLibrary(root / "videos")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val draft = root / "draft.mp4"
-    internal val queue = DeliveryQueue((root / "outbox").toString(), vault, factory)
+    internal val queue = DeliveryQueue((root / "outbox").toString(), vault, factory, transcriber)
     internal var videos by mutableStateOf(library.videos)
         private set
     internal var libraryScrollRevision by mutableIntStateOf(0)

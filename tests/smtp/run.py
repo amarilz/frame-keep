@@ -65,7 +65,9 @@ class Session(socketserver.StreamRequestHandler):
         assert subject in [f"[Frame Keep] Clip {i} · 00:00–00:01" for i in [1, 2]]
         self.server.subjects.append(subject)
         size = f"Video size: {(len(self.server.video) + 50) // 100 / 10:.1f} KB"
-        assert size in message.get_body().get_content().splitlines()
+        body = message.get_body().get_content().splitlines()
+        transcript = "Nessun parlato rilevato" if "Clip 1" in subject else "Lezione di città"
+        assert body == ["Video clip from Frame Keep.", size, "", transcript], (body, size)
         assert part.get_filename() == f"clip_{identifier[1:].split('@')[0]}.mp4"
         assert part.get_content_type() == "video/mp4"
         assert part.get_payload(decode=True) == self.server.video
