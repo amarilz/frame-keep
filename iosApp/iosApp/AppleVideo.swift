@@ -27,7 +27,12 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
     private var boundary: Any?
     private var endObserver: NSObjectProtocol?
     private var timeObserver: Any?
+    private var seeking = false
+    private var seekToken = 0
+    private var lastSave = ProcessInfo.processInfo.systemUptime
     private var speed: Float = 1
+    private var trimEnabled = false
+    private var trim: PauseTrimmer?
     private var title = ""
     private var ended = false
     private var wantsPlayback = false
@@ -73,7 +78,11 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
             return .success
         }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 1000),
-                                                       queue: .main) { [weak self] _ in self?.publish() }
+                                                       queue: .main) { [weak self] _ in
+            guard let self else { return }
+            self.sampleSavings()
+            self.publish()
+        }
     }
 
     deinit {
@@ -101,43 +110,6 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         guard !asset.tracks(withMediaType: .video).isEmpty,
               asset.duration.seconds.isFinite else { return 0 }
         return Int64(asset.duration.seconds * 1000)
-    }
-
-    func readAudio(path: String, startMs: Int64, sink: AppleAudioSink) -> Bool {
-        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
-        guard let track = asset.tracks(withMediaType: .audio).first else { return true }
-        guard let reader = try? AVAssetReader(asset: asset) else { return false }
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM,
-            AVLinearPCMBitDepthKey: 16,
-            AVLinearPCMIsFloatKey: false,
-            AVLinearPCMIsBigEndianKey: false,
-            AVLinearPCMIsNonInterleaved: false
-        ])
-        guard reader.canAdd(output) else { return false }
-        reader.add(output)
-        if startMs > 0 {
-            reader.timeRange = CMTimeRange(start: time(startMs), end: asset.duration)
-        }
-        guard reader.startReading() else { return false }
-        while !sink.cancelled, let sample = output.copyNextSampleBuffer() {
-            guard let block = CMSampleBufferGetDataBuffer(sample),
-                  let format = CMSampleBufferGetFormatDescription(sample),
-                  let description = CMAudioFormatDescriptionGetStreamBasicDescription(format) else {
-                return false
-            }
-            let size = CMBlockBufferGetDataLength(block)
-            guard let data = NSMutableData(length: size),
-                  CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: size,
-                                            destination: data.mutableBytes) == noErr else { return false }
-            let timestamp = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-            guard timestamp.isFinite else { return false }
-            sink.append(data: data as Data, timeMs: Int64(timestamp * 1000),
-                        sampleRate: Int32(description.pointee.mSampleRate),
-                        channels: Int32(description.pointee.mChannelsPerFrame))
-        }
-        if sink.cancelled { reader.cancelReading(); return true }
-        return reader.status == .completed
     }
 
     func surface(preview: Bool) -> UIView {
@@ -170,6 +142,7 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         let item = AVPlayerItem(url: URL(fileURLWithPath: path))
         item.audioTimePitchAlgorithm = .timeDomain
         player.replaceCurrentItem(with: item)
+        updateTrim()
         MPRemoteCommandCenter.shared().togglePlayPauseCommand.isEnabled = true
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
             object: item, queue: .main) { [weak self] _ in
@@ -180,17 +153,47 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         play(speed: speed)
     }
 
+    private func sampleSavings() {
+        guard wantsPlayback, let savings = model?.savings else { return }
+        savings.advance(positionMs: positionMs, skippedMs: 0)
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastSave >= 5 {
+            savings.save()
+            lastSave = now
+        }
+    }
+
     func play(speed: Float) {
+        sampleSavings()
         if ended { seek(positionMs: 0) }
         self.speed = speed
         try? AVAudioSession.sharedInstance().setActive(true)
+        if !seeking { model?.savings.start(positionMs: positionMs, speed: speed) }
         wantsPlayback = true
         player.playImmediately(atRate: speed)
         publish()
     }
 
+    func setTrimEnabled(enabled: Bool) {
+        trimEnabled = enabled
+        updateTrim()
+    }
+
+    private func updateTrim() {
+        trim?.detach()
+        trim = nil
+        guard trimEnabled, let item = player.currentItem else { return }
+        trim = PauseTrimmer(player: player, item: item) { [weak self] target in
+            guard let self, !self.seeking else { return }
+            self.move(to: target, skip: true)
+        }
+    }
+
     func pause() {
+        sampleSavings()
+        model?.savings.stop()
         wantsPlayback = false
+        trim?.reset()
         player.pause()
         publish()
     }
@@ -199,12 +202,44 @@ final class AppleVideo: NSObject, AppleVideoPlatform, UIDocumentPickerDelegate {
         let duration = player.currentItem?.duration.seconds ?? 0
         let end = duration.isFinite && duration > 0 ? Int64(duration * 1000) : Int64.max
         let target = min(end, max(0, positionMs))
+        trim?.reset()
         ended = target == end
-        player.seek(to: time(target), toleranceBefore: .zero, toleranceAfter: .zero)
+        move(to: time(target), skip: false)
         publish()
     }
 
+    private func move(to target: CMTime, skip: Bool) {
+        sampleSavings()
+        let start = positionMs
+        let rate = speed
+        seeking = true
+        seekToken += 1
+        let token = seekToken
+        model?.savings.suspendTracking()
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            DispatchQueue.main.async {
+                guard let self, self.seekToken == token, let savings = self.model?.savings else { return }
+                self.seeking = false
+                if finished && skip {
+                    savings.start(positionMs: start, speed: rate)
+                    savings.advance(positionMs: self.positionMs, skippedMs: self.positionMs - start)
+                }
+                if self.wantsPlayback {
+                    savings.start(positionMs: self.positionMs, speed: self.speed)
+                } else {
+                    savings.stop()
+                }
+            }
+        }
+    }
+
     func close() {
+        sampleSavings()
+        model?.savings.stop()
+        seekToken += 1
+        seeking = false
+        trim?.detach()
+        trim = nil
         MPRemoteCommandCenter.shared().togglePlayPauseCommand.isEnabled = false
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil

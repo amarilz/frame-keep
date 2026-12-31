@@ -36,6 +36,9 @@ internal expect fun VideoThumbnail(platform: VideoPlatform, path: String, midpoi
 fun App(model: FrameKeep, version: String) {
     val queue by model.queue.state.collectAsState()
     val libraryScroll = rememberLazyListState()
+    LaunchedEffect(model.importRevision) {
+        if (model.importRevision > 0) libraryScroll.scrollToItem(0)
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.setForeground(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.setForeground(false) }
     MaterialTheme(colorScheme = darkColorScheme(
@@ -47,6 +50,7 @@ fun App(model: FrameKeep, version: String) {
     )) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
+                model.statistics -> StatisticsScreen(model)
                 model.settings -> EmailSettings(model.vault, { model.settings = false }, model.queue::settingsSaved)
                 model.outbox -> OutboxScreen(model, queue)
                 else -> Column(Modifier.safeContentPadding().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -100,6 +104,9 @@ private fun Header(model: FrameKeep, version: String, queue: QueueState) {
                     Icon(painterResource(Res.drawable.add), "Import video", tint = MaterialTheme.colorScheme.primary)
                 }
             }
+            IconButton({ model.statistics = true }) {
+                Icon(painterResource(Res.drawable.statistics), "Playback statistics")
+            }
         }
         val status = queue.outboxAlert
         IconButton({ model.outbox = true }, enabled = !model.busy) {
@@ -141,14 +148,8 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(video.name, color = color)
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        itemVerticalAlignment = Alignment.CenterVertically) {
-                        Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AnalysisIndicator(model, video)
-                        }
-                    }
+                    Text(if (completed) "Completed" else "${clock(video.resume.positionMs)} / ${clock(video.durationMs)}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LinearProgressIndicator({ video.resume.positionMs.toFloat() / video.durationMs },
                         Modifier.fillMaxWidth().height(2.dp), color = if (completed) color else MaterialTheme.colorScheme.primary)
                 }
@@ -181,26 +182,7 @@ private fun ColumnScope.LibraryScreen(model: FrameKeep, scroll: LazyListState) {
 }
 
 @Composable
-private fun AnalysisIndicator(model: FrameKeep, video: Video) {
-    val status = model.analysisStatus(video)
-    val tint = when {
-        status == null -> MaterialTheme.colorScheme.primary
-        model.analysisUnavailable(video) -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Icon(painterResource(Res.drawable.audio_analysis), status ?: "Audio analyzed", Modifier.size(16.dp), tint)
-    if (status == null) {
-        Icon(painterResource(Res.drawable.check), null, Modifier.size(15.dp), tint)
-        Text("${model.pauseSeconds(video)} s saved", Modifier.padding(start = 4.dp),
-            style = MaterialTheme.typography.labelSmall, color = tint)
-    } else {
-        Text(if (model.analysisUnavailable(video)) "!" else "${model.analysisPercent(video)}%",
-            Modifier.padding(start = 3.dp), style = MaterialTheme.typography.labelSmall, color = tint)
-    }
-}
-
-@Composable
-private fun SpeedControls(model: FrameKeep, video: Video) {
+private fun SpeedControls(model: FrameKeep) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         IconButton({ model.changeSpeed(false) }, enabled = model.speed.tenths > 10) {
             Icon(painterResource(Res.drawable.remove), "Decrease speed")
@@ -212,17 +194,7 @@ private fun SpeedControls(model: FrameKeep, video: Video) {
     }
     Row(Modifier.fillMaxWidth().toggleable(model.skipSilence, role = Role.Switch,
         onValueChange = model::setSkipSilence), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Skip pauses")
-            model.pauseSummary(video)?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            model.analysisStatus(video)?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        Text("Skip pauses", Modifier.weight(1f))
         Switch(checked = model.skipSilence, onCheckedChange = null)
     }
 }
@@ -243,7 +215,7 @@ private fun PlaybackControls(model: FrameKeep, video: Video) {
                         Modifier.size(48.dp, 36.dp).clip(RoundedCornerShape(6.dp)))
                     Text(video.name, Modifier.weight(1f).padding(horizontal = 8.dp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${model.remainingTime(video, position)} left", color = MaterialTheme.colorScheme.primary,
+                    Text("${clock(model.speed.remainingTimeMs(video.durationMs, position))} left", color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(model::closeVideo) {
@@ -271,7 +243,7 @@ private fun PlaybackControls(model: FrameKeep, video: Video) {
                     Text("${model.speed.rate}×")
                 }
             }
-            if (showSpeed) SpeedControls(model, video)
+            if (showSpeed) SpeedControls(model)
         }
     }
 }
@@ -285,6 +257,35 @@ private fun SkipButton(forward: Boolean, onClick: () -> Unit) {
             Icon(painterResource(icon), label, Modifier.size(32.dp))
             Text("15", style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.clearAndSetSemantics {})
+        }
+    }
+}
+
+@Composable
+private fun StatisticsScreen(model: FrameKeep) {
+    var totals by remember { mutableStateOf(model.readSavings()) }
+    LaunchedEffect(model) {
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            totals = model.readSavings()
+        }
+    }
+    Column(Modifier.safeContentPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(model::back) { Text("Back") }
+        Text("Playback statistics", style = MaterialTheme.typography.headlineMedium)
+        Text("All-time savings", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for ((label, time) in listOf("Playback speed" to totals.speedTime, "Skipped pauses" to totals.pauseTime)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth()) {
+                for ((index, unit) in listOf("day", "hour", "minute", "second").withIndex()) {
+                    val value = time[index]
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(value.toString(), style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary)
+                        Text(if (value == 1L) unit else unit + "s", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
         }
     }
 }

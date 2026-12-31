@@ -116,9 +116,11 @@ class VideoIntegrationTest {
                 click("1.0×")
             }
             click("Skip pauses")
-            waitFor("00:04 left")
+            waitFor("00:12 left")
+            val start = SystemClock.elapsedRealtime()
             click("Play")
             waitFor("00:09")
+            assertTrue("The quiet stretch should be skipped", SystemClock.elapsedRealtime() - start < 6500)
             click("Pause")
             click("Skip pauses")
             click("Back 15 seconds")

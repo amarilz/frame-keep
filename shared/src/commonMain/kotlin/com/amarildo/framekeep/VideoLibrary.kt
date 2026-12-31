@@ -98,10 +98,16 @@ internal class VideoLibrary(private val directory: Path) {
 
     fun updateSpeed(value: PlaybackSpeed) = save(videos, value)
 
-    fun updatePosition(id: String, point: ResumePoint) {
+    fun updatePosition(id: String, point: ResumePoint, moveToTop: Boolean = false) {
         val video = entries.first { it.id == id }
         require(point.positionMs in 0..video.durationMs)
-        save(listOf(video.copy(resume = point)) + entries.filterNot { it.id == id }, speed)
+        val updated = video.copy(resume = point)
+        val ordered = if (moveToTop) {
+            listOf(updated) + entries.filterNot { it.id == id }
+        } else {
+            entries.map { if (it.id == id) updated else it }
+        }
+        save(ordered, speed)
     }
 
     fun delete(id: String) {
