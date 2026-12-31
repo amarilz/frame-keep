@@ -2,6 +2,7 @@ package com.amarildo.framekeep
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import okio.Buffer
 import okio.FileSystem
 import kotlin.random.Random
@@ -17,9 +18,11 @@ class VideoLibraryTest {
             library.updatePosition(second.id, ResumePoint(40000, true))
             library.updatePosition(first.id, ResumePoint(12000), moveToTop = true)
             library.updateSpeed(PlaybackSpeed(25))
+            library.updateSkipSilence(true)
 
             val reopened = VideoLibrary(directory)
             assertEquals(2.5f, reopened.speed.rate)
+            assertTrue(reopened.skipSilence)
             assertEquals(library.videos, reopened.videos)
             assertEquals(first.id, reopened.videos.first().id)
             val duplicate = reopened.importVideo("renamed.mp4", Buffer().writeUtf8("a")) {

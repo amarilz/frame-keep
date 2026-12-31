@@ -5,12 +5,12 @@ import kotlinx.coroutines.*
 import okio.FileSystem
 import okio.Path.Companion.toPath
 
-
 interface VideoPlatform {
     fun pickVideo()
     fun inspect(path: String): Long
     fun open(path: String, title: String, positionMs: Long, speed: Float)
     fun play(speed: Float)
+    fun setTrimEnabled(enabled: Boolean)
     fun pause()
     fun seek(positionMs: Long)
     fun close()
@@ -45,9 +45,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     private val fs = FileSystem.SYSTEM
     private val library = VideoLibrary(root / "videos")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val analysis = SilenceAnalysis(scope, library, SilenceStore(root / "videos")) { path, start, scanner, running ->
-        scanAudio(platform, path, start, scanner, running)
-    }
     internal var skipSilence by mutableStateOf(library.skipSilence)
         private set
     private val draft = root / "draft.mp4"
@@ -83,10 +80,11 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     init {
         fs.delete(draft)
         queue.setForeground(true)
-        analysis.setForeground(true)
+        platform.setTrimEnabled(skipSilence)
+
         scope.launch {
             while (isActive) {
-                delay(if (skipSilence && playing && selection == null) 50 else 200)
+                delay(200)
                 if (active != null && selection == null) sample()
             }
         }
@@ -106,7 +104,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
 
     fun setForeground(value: Boolean) {
         queue.setForeground(value)
-        analysis.setForeground(value)
         if (!value && active != null && selection == null) {
             sample()
             checkpoint()
@@ -134,7 +131,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
                 library.commitImport(video)
                 videos = library.videos
                 if (existing.none { it.id == video.id }) importRevision++
-                analysis.schedule()
                 success = true
             } catch (_: Exception) {
                 error = "This video could not be imported."
@@ -148,7 +144,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     internal fun restoreSession(id: String) {
         val video = videos.firstOrNull { it.id == id } ?: return
         active = video
-        analysis.prioritize(video)
         playerVisible = true
         saved = video.resume
         sample()
@@ -175,7 +170,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         playerVisible = true
         val point = library.videos.first { it.id == video.id }.resume.onPlay()
         active = video
-        analysis.prioritize(video)
         saved = point
         positionMs = point.positionMs
         playing = true
@@ -190,12 +184,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         val done = platform.completed
         playing = platform.playing
         positionMs = if (done) video.durationMs else platform.positionMs.coerceIn(0, video.durationMs)
-        if (playing && skipSilence) {
-            analysis.index(video)?.skipTarget(positionMs)?.let { target ->
-                positionMs = target
-                platform.seek(target)
-            }
-        }
         if (done != saved.completed || wasPlaying && !playing || kotlin.math.abs(positionMs - saved.positionMs) >= 3000) {
             checkpoint()
         }
@@ -217,7 +205,6 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         checkpoint()
         platform.close()
         active = null
-        analysis.prioritize(null)
         playerVisible = false
         playing = false
     }
@@ -234,7 +221,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
         if (busy) return
         if (active?.id == video.id) closeVideo()
         library.delete(video.id)
-        analysis.remove(video)
+
         videos = library.videos
     }
 
@@ -260,31 +247,7 @@ class FrameKeep(directory: String, internal val platform: VideoPlatform,
     internal fun setSkipSilence(enabled: Boolean) {
         library.updateSkipSilence(enabled)
         skipSilence = enabled
-    }
-
-    internal fun analysisUnavailable(video: Video) = analysis.unavailable(video)
-    internal fun analysisProgress(video: Video) =
-        if (analysis.loading(video)) "…" else "${analysis.percent(video)}%"
-    internal fun pauseSeconds(video: Video) = analysis.index(video)?.pauseSeconds ?: 0L
-
-    internal fun analysisStatus(video: Video): String? = when {
-        analysis.unavailable(video) -> "Audio analysis unavailable"
-        analysis.loading(video) -> "Loading audio analysis…"
-        analysis.index(video)?.throughMs != video.durationMs -> "Analyzing audio… ${analysis.percent(video)}%"
-        else -> null
-    }
-
-    internal fun pauseSummary(video: Video): String? {
-        val index = analysis.index(video) ?: return null
-        val suffix = if (index.throughMs < video.durationMs) " so far" else ""
-        return "${index.pauseSeconds} s of pauses$suffix"
-    }
-
-    internal fun remainingTime(video: Video, position: Long): String {
-        if (!skipSilence) return clock(speed.remainingTimeMs(video.durationMs, position))
-        val remaining = analysis.index(video)?.remainingMs(video.durationMs, position) ?: video.durationMs - position
-        val prefix = if (analysisStatus(video) != null) "≈" else ""
-        return prefix + clock(speed.remainingTimeMs(remaining, 0))
+        platform.setTrimEnabled(enabled)
     }
 
     internal fun changeSpeed(faster: Boolean) {

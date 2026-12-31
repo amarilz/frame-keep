@@ -116,6 +116,10 @@ private class AndroidVideo(private val context: Context, private val player: Med
         player.play()
     }
 
+    override fun setTrimEnabled(enabled: Boolean) {
+        player.sendCustomCommand(trimCommand, android.os.Bundle().apply { putBoolean("enabled", enabled) })
+    }
+
     override fun pause() = player.pause()
     override fun seek(positionMs: Long) = player.seekTo(positionMs)
     override fun close() {
