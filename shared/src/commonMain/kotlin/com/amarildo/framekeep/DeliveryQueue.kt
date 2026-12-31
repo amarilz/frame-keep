@@ -14,7 +14,7 @@ import okio.ByteString.Companion.encodeUtf8
 // A same-directory rename commits both the payload and its state in one operation.
 internal enum class Stage(val problem: String = "") {
     PENDING, RETRY, SENDING, AWAITING, RESENDING, AWAITING_AGAIN, SENT,
-    TRANSCRIPTION("No transcript available. Check the clip audio and retry."), INTERRUPTED("Send interrupted"), CONNECTION("Connection failed"),
+    TRANSCRIPTION("Transcription failed. Check the clip audio and retry."), INTERRUPTED("Send interrupted"), CONNECTION("Connection failed"),
     AUTH("Authentication failed"), REJECTED("Message rejected by server"),
     MISSING("Server confirmation missing"), TLS("Secure connection failed"),
     UNAVAILABLE("Mail server temporarily unavailable"), UNSUPPORTED("SMTP authentication method unavailable")
@@ -33,6 +33,7 @@ private class QueuePersistenceFailure(cause: Exception) : Exception(cause)
 
 fun interface Transcriber {
     @Throws(Exception::class)
+    /** Return an empty string for a valid clip without speech. Throw on a technical failure. */
     fun transcribe(path: String): String
 }
 
@@ -78,7 +79,7 @@ internal class Outbox(directory: String) {
         val target = transcript(entry)
         if (fs.exists(target)) return fs.read(target) { readUtf8() }.also { require(it.isNotBlank()) }
         val text = transcriber.transcribe(path(entry).toString()).trim()
-        require(text.isNotBlank())
+            .ifEmpty { "Nessun parlato rilevato" }
         val temporary = dir / (entry.id + ".tmp")
         fs.write(temporary) { writeUtf8(text) }
         fs.atomicMove(temporary, target)

@@ -40,7 +40,9 @@ for (mode, port) in [("implicit", fixture.implicit), ("starttls", fixture.startt
     }
     try vault.save(value: settings.pack())
     final class Fixture: Transcriber {
-        func transcribe(path: String) throws -> String { "Lezione di città" }
+        func transcribe(path: String) throws -> String {
+            URL(fileURLWithPath: path).lastPathComponent.components(separatedBy: "-")[1].hasSuffix("1") ? "" : "Lezione di città"
+        }
     }
     let queue = DeliveryQueue(directory: directory.path, vault: vault, factory: AppleSmtpFactory(), transcriber: Fixture())
     func state() -> QueueState { queue.state.value as! QueueState }

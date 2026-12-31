@@ -20,7 +20,7 @@ class MailTest {
     }
 
     @Test
-    fun transcriptionIsRequiredAndReusedAfterReopening() {
+    fun transcriptionErrorsAreRetriedAndSuccessfulResultsAreCached() {
         val fs = FileSystem.SYSTEM
         val directory = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "outbox-${Random.nextLong()}"
         try {
@@ -30,8 +30,8 @@ class MailTest {
             val outbox = Outbox(directory.toString())
             outbox.enqueue(file, 1000, "Clip")
             val clip = outbox.entries().single()
-            kotlin.test.assertFailsWith<IllegalArgumentException> {
-                outbox.transcription(clip, Transcriber { " " })
+            kotlin.test.assertFailsWith<IllegalStateException> {
+                outbox.transcription(clip, Transcriber { error("Decoder failed") })
             }
             assertEquals("Città", outbox.transcription(clip, Transcriber { " Città " }))
             val restored = Outbox(directory.toString())
@@ -39,6 +39,11 @@ class MailTest {
             assertEquals("Città", restored.transcription(retry, Transcriber { error("Repeated transcription") }))
             restored.remove(retry)
             assertTrue(fs.list(directory).isEmpty())
+            fs.write(file) { writeUtf8("silent video") }
+            outbox.enqueue(file, 1000, "Silent")
+            val silent = outbox.entries().single()
+            assertEquals("Nessun parlato rilevato", outbox.transcription(silent, Transcriber { "" }))
+            assertEquals("Nessun parlato rilevato", restored.transcription(silent, Transcriber { error("Repeated transcription") }))
         } finally {
             fs.deleteRecursively(directory)
         }

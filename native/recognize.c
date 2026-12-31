@@ -27,15 +27,15 @@ static unsigned char *read_bytes(const char *path, size_t *size) {
 static int language(const char *lid, const char *vad, const float *pcm, size_t count, char *code) {
     size_t size;
     unsigned char *data = read_bytes(lid, &size);
-    if (!data) return 0;
+    if (!data) return -1;
     TinylidModel *model = tinylid_load(data, size);
     free(data);
-    if (!model) return 0;
+    if (!model) return -1;
     tinylid_set_threads(model, 2);
     data = read_bytes(vad, &size);
     int ready = data && tinylid_set_vad(model, data, size) == 0;
     free(data);
-    int detected = ready && tinylid_detect(model, pcm, count, "it,en", code, 16, NULL) == 1;
+    int detected = ready ? tinylid_detect(model, pcm, count, "it,en", code, 16, NULL) : -1;
     tinylid_free(model);
     return detected;
 }
@@ -43,7 +43,10 @@ static int language(const char *lid, const char *vad, const float *pcm, size_t c
 char *frame_recognize(const char *model, const char *vad, const char *lid,
                         const float *pcm, size_t count) {
     char code[16];
-    if (!count || !language(lid, vad, pcm, count, code)) return NULL;
+    if (!count) return NULL;
+    int detected = language(lid, vad, pcm, count, code);
+    if (detected < 0) return NULL;
+    if (detected == 0) return calloc(1, 1);
     tinyasr_models *models = tinyasr_load_file(model, vad, NULL, 0);
     if (!models) return NULL;
     tinyasr_set_threads(models, 2);
@@ -54,7 +57,8 @@ char *frame_recognize(const char *model, const char *vad, const char *lid,
         tinyasr_file_finish(file);
         const char *chunk;
         size_t length = 0;
-        while ((chunk = tinyasr_file_next(file))) {
+        result = calloc(1, 1);
+        while (result && (chunk = tinyasr_file_next(file))) {
             size_t size = strlen(chunk);
             char *next = realloc(result, length + size + 2);
             if (!next) {

@@ -5,7 +5,15 @@ final class AppleTranscriber: Transcriber {
     private enum Failure: Error { case audio, recognition }
 
     func transcribe(path: String) throws -> String {
-        let audio = try AVAudioFile(forReading: URL(fileURLWithPath: path))
+        let url = URL(fileURLWithPath: path)
+        let audio: AVAudioFile
+        do {
+            audio = try AVAudioFile(forReading: url)
+        } catch {
+            // A valid video-only MP4 has no audio stream for AVAudioFile to open.
+            guard try isVideoOnly(url) else { throw error }
+            return ""
+        }
         let input = audio.processingFormat
         guard input.channelCount <= 8, input.sampleRate <= 192000, audio.length > 0, audio.length <= Int64(input.sampleRate * 185),
               let format = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
@@ -39,6 +47,16 @@ final class AppleTranscriber: Transcriber {
             }
         }
         return words
+    }
+
+    private func isVideoOnly(_ url: URL) throws -> Bool {
+        // AVFoundation needs the MP4 extension for track inspection. The queue adds a state suffix.
+        let files = FileManager.default
+        let alias = files.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+        try files.linkItem(at: url, to: alias)
+        defer { try? files.removeItem(at: alias) }
+        let asset = AVURLAsset(url: alias)
+        return !asset.tracks(withMediaType: .video).isEmpty && asset.tracks(withMediaType: .audio).isEmpty
     }
 
     private struct Word: Decodable {

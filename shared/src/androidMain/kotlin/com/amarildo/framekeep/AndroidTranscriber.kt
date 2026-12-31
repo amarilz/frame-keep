@@ -13,8 +13,8 @@ internal class AndroidTranscriber(private val context: Context) : Transcriber {
     private external fun recognize(model: String, vad: String, lid: String, samples: FloatArray): ByteArray?
 
     override fun transcribe(path: String): String {
+        val samples = decode(path) ?: return ""
         System.loadLibrary("frameasr")
-        val samples = decode(path)
         val chunks = checkNotNull(recognize(asset("en-es-it-pt.tzf"), asset("silero_vad.onnx"), asset("tinylid.bin"), samples))
         return buildString {
             for (chunk in chunks.decodeToString().lineSequence().filter { it.isNotBlank() }) {
@@ -38,13 +38,16 @@ internal class AndroidTranscriber(private val context: Context) : Transcriber {
         return file.absolutePath
     }
 
-    private fun decode(path: String): FloatArray {
+    private fun decode(path: String): FloatArray? {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(path)
-            val track = (0 until extractor.trackCount).first {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            val tracks = (0 until extractor.trackCount).map {
+                checkNotNull(extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME))
             }
+            check(tracks.any { it.startsWith("video/") })
+            val track = tracks.indexOfFirst { it.startsWith("audio/") }
+            if (track < 0) return null
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             val decoder = MediaCodec.createDecoderByType(checkNotNull(format.getString(MediaFormat.KEY_MIME)))

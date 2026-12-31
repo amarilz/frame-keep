@@ -52,7 +52,9 @@ class SmtpIntegrationTest {
             store.save(settings.pack())
             val queue = DeliveryQueue(directory.path, store, object : SmtpConnectionFactory {
                 override fun connect(settings: MailSettings) = AndroidSmtpChannel(settings.host, settings.port, factory)
-            }, Transcriber { "Lezione di città" })
+            }, Transcriber { path ->
+                if (File(path).name.split('-')[1].endsWith("1")) "" else "Lezione di città"
+            })
             runBlocking {
                 withContext(Dispatchers.Main) { queue.setForeground(true) }
                 val stopped = withTimeout(45000) { queue.state.first { it.problem.isNotEmpty() } }
